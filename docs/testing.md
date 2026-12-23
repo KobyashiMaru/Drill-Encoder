@@ -4,7 +4,7 @@
 python3 scripts/check.py
 ```
 
-This is the completion gate. It runs its checks at the same time and prints how long each took. A run
+This is the completion gate. It does not start the app; the [device check](#device-check) does. It runs its checks at the same time and prints how long each took. A run
 takes about 10 to 40 s, depending on what Gradle can reuse. `python3 scripts/check.py docs contracts` takes
 about a second and is enough for a change to docs only.
 
@@ -24,21 +24,58 @@ It ends with what did not run. Say the same in your report.
 
 ## Unit tests
 
-They are in `android_app/app/src/test/` and run on the JVM, so they cover only the pure files:
-`PoseDecoder` and `DepthSampler`. To test logic from a class that needs Android or ARCore, move it into a
-pure file first and pass plain values in.
+They are in `android_app/app/src/test/` and run on the JVM. Each component has a class for normal cases and
+one for edge cases, with at least 8 tests each.
 
-A test named after a tech debt id describes today's wrong behavior, so that a fix shows up. Change it in the
-commit with the fix.
+| Component | Normal | Edge |
+| --- | --- | --- |
+| `PoseDecoder` | 11 | 14 |
+| `DepthSampler` | 11 | 10 |
+| `BodyMeasureEngine` | 11 | 11 |
+| `PipelineProfiler` | 9 | 10 |
+
+The other components need Android itself. Their tests are [planned](plans/EXECUTION_PLAN_TESTS.md).
+
+- **Same results as `main`:** `MainReference.kt` is a copy of the decoding and depth code of `main` at `873e827`.
+  Tests compare it with the current code on random input. If a change is meant to alter results, limit the
+  comparison to what stays the same and say why.
+- **Android classes on the JVM:** `Log` and `Image` in `src/test/java/android/` replace the real ones, which only
+  throw there. ARCore's `Frame` and `Camera` can be subclassed. Trace sections do nothing on the JVM.
+- **Known gaps:** a test named after a tech debt id describes today's wrong behavior, so that a fix shows up.
+  Change it in the commit with the fix.
+
+## Device check
+
+```bash
+python3 scripts/device_check.py            # a simulated Pixel 8
+python3 scripts/device_check.py --window   # the same, visible
+python3 scripts/device_check.py --phone    # a connected Pixel 8, compared with the last simulator run
+```
+
+It uses the app as a user does: menus, both models, console, focus, turning, home and return, back, camera
+permission, 3D. It fails on a crash, a freeze or an error in the log, and saves a screenshot for each check.
+A run on the simulator takes about 3 minutes.
+
+- **Simulator:** it needs an Android Studio virtual device with the Pixel 8 profile. The script boots a copy that
+  forgets everything afterwards, and shuts it down.
+- **Phone:** it installs the app and resets its camera permission. Unlock the phone first.
+- **Other phones:** add the model to `PHONES` in the script.
+- **New functions:** add a check to `CHECKS` in the same commit.
+- **Not Espresso:** the particles on the start screen never stop, and Android's test tools wait for a still
+  screen. A test that opens `StartActivity` from inside hangs.
+
+The simulator has no ARCore and its camera shows a made-up room without people. It proves that the app runs,
+not that a result is right. Its speed says nothing about a phone.
 
 ## What needs a phone
 
-Camera, depth, overlay position, rotation, warmup and speed. An emulator does not settle these. After a
-change to one of these, install the app on a [supported phone](../android_app/README.md) and look:
+3D, depth, overlay position, warmup and speed. After a change to one of these, connect a
+[supported phone](../android_app/README.md), run `python3 scripts/device_check.py --phone`, and then look:
 
 1. ToF mode, one person at 1.5 to 3 m: the skeleton follows the body, and the console shows plausible
    distances.
-2. Turn the phone to both landscape positions: the skeleton still follows.
-3. The 2D mode (menu choice "MiDaS"): the skeleton appears.
+2. One person at a measured 10 m: the third number of each joint is near 10, or all three are 0.00.
+3. Turn the phone to both landscape positions: the skeleton still follows.
+4. The 2D mode (menu choice "MiDaS"): the skeleton appears on the person.
 
 For speed, follow [profiling](profiling.md). If no phone is connected, report these as not checked.

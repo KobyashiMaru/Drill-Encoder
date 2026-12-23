@@ -33,6 +33,7 @@ This file is a map. Open the doc that the task needs.
 
 - `python3 scripts/check.py`: the gate. Finds the JDK, then runs the docs, contract, build, lint and
   unit test checks, and lists what it could not run.
+- `python3 scripts/device_check.py`: runs the app on a simulated Pixel 8. With `--phone`, on a connected one.
 - `python3 scripts/profile_summary.py <logcat file>`: stage timings as a table.
 - In `android_app/`, `./gradlew installDebug` installs on a phone. It needs `JAVA_HOME`; without one, use
   `/Applications/Android Studio.app/Contents/jbr/Contents/Home`.
@@ -53,5 +54,5 @@ This file is a map. Open the doc that the task needs.
 
 ## Done means
 
-The gate passes, the docs match the code, and the report says what was not checked. If the change
-affects camera, depth or speed and no phone was connected, say so.
+The gate passes, the docs match the code, and the report says what was not checked. A change to the app
+also passes the device check. If it affects camera, depth or speed and no phone was connected, say so.

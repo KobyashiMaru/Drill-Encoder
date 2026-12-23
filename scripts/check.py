@@ -262,7 +262,7 @@ def main():
                 print(f"    - {line}")
             for line in notes:
                 print(f"    note: {line}")
-    print("NOT RUN  phone: camera, depth, overlay and speed have no automated check. Try them on a phone.")
+    print("NOT RUN  device: this gate does not start the app. Run python3 scripts/device_check.py for that.")
     sys.exit(1 if failed else 0)
 
 

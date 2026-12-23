@@ -21,7 +21,8 @@ here.
    has to change later, update it and ask again.
 3. **Build it** in the order that fits. Keep changes without behavior effects in their own commits, so that
    a behavior change is easy to see.
-4. **Gate.** `python3 scripts/check.py` ([testing](testing.md)).
+4. **Gate.** `python3 scripts/check.py`, and `python3 scripts/device_check.py` for a change to the app
+   ([testing](testing.md)).
 5. **Record.** Docs, tech debt, the plan's status and *Current Focus*, where they changed.
 6. **Commit** when the owner asked for it. The approval of a plan that lists commits counts. Pushing and
    merging are separate requests.

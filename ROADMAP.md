@@ -57,8 +57,8 @@ Known gaps in the current code are in [tech debt](docs/tech_debt.md).
 - [ ] **Video playback module** — load a recorded drill clip and run the same pipeline offline for review.
 - [ ] **Segment analysis** — slice a drill into phases (setup / execution / follow-through) and compute per-segment metrics from the 3D keypoint stream.
 - [ ] **Drill scoring / feedback UI** — turn 3D pose deltas into actionable posture corrections (the project's stated end-goal).
-- [ ] **More tests** — decoding, NMS and depth lookup have unit tests. The warmup zones and both pipelines do
-  not ([TD-15](docs/tech_debt.md)).
+- [ ] **More tests** — four components have unit tests, and `scripts/device_check.py` runs the app on a simulated
+  Pixel 8. The rest is [planned](docs/plans/EXECUTION_PLAN_TESTS.md).
 - [ ] **CI build** — run `scripts/check.py` in GitHub Actions once it has proved itself locally.
 - [ ] **Replace RenderScript** — deprecated upstream. Migration target likely `androidx.camera:camera-effects` or a CameraX-native ImageAnalysis pipeline that produces RGBA directly.
 - [ ] **Model retraining / domain adaptation** — current YOLOv11-Pose is COCO-trained; drill-specific poses (extreme angles, occluded joints behind sports equipment) may need fine-tuning.
