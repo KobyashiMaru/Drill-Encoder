@@ -52,6 +52,8 @@ object PipelineProfiler {
     @Volatile private var depthFails = 0
     @Volatile private var depthKept = 0
     @Volatile private var depthSpread = 0f
+    @Volatile private var depthPeople = 0
+    @Volatile private var depthOld = 0
 
     private var frameCounter = 0
     private var windowStartMs = System.currentTimeMillis()
@@ -76,9 +78,14 @@ object PipelineProfiler {
     fun depthSpiralHit() { if (ENABLED) depthSpiralHits++ }
     fun depthFail()      { if (ENABLED) depthFails++ }
 
-    /** For each person: how many joints got a distance in the end, and how far apart those are in meters. */
-    fun depthKept(joints: Int, spread: Float) {
+    /**
+     * For each person: how many joints got a distance in the end, how far apart those are in meters, and whether the
+     * depth was too [old] to use.
+     */
+    fun depthKept(joints: Int, spread: Float, old: Boolean = false) {
         if (!ENABLED) return
+        depthPeople++
+        if (old) depthOld++
         depthKept += joints
         if (spread > depthSpread) depthSpread = spread
     }
@@ -147,7 +154,8 @@ object PipelineProfiler {
               .append(depthFails * 100 / depthTotal).append("%  (n=")
               .append(depthTotal).append(")  kept=")
               .append(depthKept * 100 / depthTotal).append("%  spread=")
-              .append(String.format("%.1f", depthSpread)).append("m")
+              .append(String.format("%.1f", depthSpread)).append("m  old=")
+              .append(if (depthPeople > 0) depthOld * 100 / depthPeople else 0).append("%")
         }
         sb.append("\n  NOTE: GL, prep and bgExec overlap; IPS bound by max(FRAME_TOTAL, YUV_TO_RGB + YOLO_PREPROCESS, INFERENCE_TOTAL)")
         Log.d(TAG, sb.toString())
@@ -170,6 +178,8 @@ object PipelineProfiler {
         depthFails = 0
         depthKept = 0
         depthSpread = 0f
+        depthPeople = 0
+        depthOld = 0
         frameCounter = 0
         windowStartMs = System.currentTimeMillis()
     }

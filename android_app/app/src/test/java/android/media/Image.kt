@@ -7,6 +7,7 @@ abstract class Image : AutoCloseable {
     abstract fun getWidth(): Int
     abstract fun getHeight(): Int
     abstract fun getPlanes(): Array<Plane>
+    abstract fun getTimestamp(): Long
 
     abstract class Plane {
         abstract fun getBuffer(): ByteBuffer

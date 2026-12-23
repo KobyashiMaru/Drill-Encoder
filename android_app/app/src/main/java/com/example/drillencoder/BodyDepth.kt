@@ -34,6 +34,13 @@ class BodyDepth {
         return if (n % 2 == 1) trusted[n / 2] else (trusted[n / 2 - 1] + trusted[n / 2]) / 2f
     }
 
+    /**
+     * Whether the depth was measured just now. While the phone is still, ARCore repeats its last depth image with each
+     * frame, and a person who moves would get the distance of what was there before.
+     * Both times are in nanoseconds, from [com.google.ar.core.Frame] and from the depth image.
+     */
+    fun isFresh(frameTime: Long, depthTime: Long) = frameTime - depthTime <= MAX_AGE_NS
+
     /** Whether a joint at [depth] can belong to a body at [bodyDistance], both in meters. */
     fun fits(depth: Float, bodyDistance: Float) =
         depth > 0f && bodyDistance > 0f && abs(depth - bodyDistance) <= MAX_REACH
@@ -42,10 +49,13 @@ class BodyDepth {
         /** Google's suggestion for the lowest rating to use, see docs/depth.md. */
         const val TRUSTED_RATING = 128
 
-        /** Two would keep more joints, but also twice as many large errors. */
+        /** Two would keep a few more joints, but bad depth images then let some wrong ones through. */
         const val MIN_TRUSTED_JOINTS = 3
 
         /** Meters. A stretched arm or leg stays within this distance from the middle of the body. */
         const val MAX_REACH = 1f
+
+        /** One second. While the phone moves, depth is about 0.1 s old. */
+        const val MAX_AGE_NS = 1_000_000_000L
     }
 }

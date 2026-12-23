@@ -7,9 +7,10 @@
   ([plan](docs/plans/EXECUTION_PLAN_IPS_V3.md), [benchmarks](docs/benchmarks.md)).
 - **New on the start screen:** YOLO11n and YOLO26n, each with an input of 640 or 416.
 - **Below the goal:** the 2D mode, with 11 to 14 on a hot phone. It works in sequence and waits for its rebuild as Pure-Vision.
-- **3D distances that were far off are fixed**, not checked on a phone yet. The app now drops depth that does not fit the body.
-  It drops too much while the phone is still ([TD-28](docs/tech_debt.md)): next are the phone check and the question how
-  strict the rule should be ([plan](docs/plans/EXECUTION_PLAN_DEPTH_TRUST.md)).
+- **3D distances that were far off are fixed**, not checked on a phone yet. The app now drops depth that does not fit the body
+  ([plan](docs/plans/EXECUTION_PLAN_DEPTH_TRUST.md)).
+- **No 3D on a stand with a Pixel 8.** ARCore needs a moving phone, and the app drops depth that is more than 1 s old. Drills
+  filmed from a stand need a phone with a depth sensor, or Pure-Vision ([TD-21](docs/tech_debt.md)).
 - **Open on a phone:** the [checks of the depth range](docs/plans/EXECUTION_PLAN_DEPTH_FIXES.md), and which of the four models is
   best for drills, which needs pictures with known joints.
 

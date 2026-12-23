@@ -7,6 +7,7 @@ import org.junit.Test
 
 private const val GOOD = 255
 private const val BAD = 0
+private const val SECOND = 1_000_000_000L
 
 /** The distance of a body whose joints are given as pairs of meters and rating. */
 private fun distance(vararg joints: Pair<Float, Int>, body: BodyDepth = BodyDepth()) = body.distance(
@@ -56,6 +57,12 @@ class BodyDepthNormalTest {
     fun `the values of TD-25 give no body, because none was trusted`() {
         val seen = floatArrayOf(0.41f, 1.43f, 2.33f, 0.35f, 12.37f, 1.04f, 0.35f, 2.45f, 0.27f, 10.59f, 6.26f)
         assertEquals(-1f, body.distance(seen, IntArray(seen.size), seen.size), 0f)
+    }
+
+    @Test
+    fun `depth from a moment ago is fresh and depth from 12 s ago is not`() {
+        assertTrue(body.isFresh(frameTime = 60 * SECOND, depthTime = 60 * SECOND - SECOND / 10))
+        assertFalse(body.isFresh(frameTime = 60 * SECOND, depthTime = 48 * SECOND))
     }
 }
 
@@ -114,5 +121,21 @@ class BodyDepthEdgeTest {
     @Test
     fun `values behind the count are ignored`() {
         assertEquals(-1f, body.distance(FloatArray(17) { 2f }, IntArray(17) { GOOD }, 2), 0f)
+    }
+
+    @Test
+    fun `depth of exactly 1 s is still fresh`() {
+        assertTrue(body.isFresh(60 * SECOND, 59 * SECOND))
+        assertFalse(body.isFresh(60 * SECOND, 59 * SECOND - 1))
+    }
+
+    @Test
+    fun `depth newer than the picture is fresh`() {
+        assertTrue(body.isFresh(60 * SECOND, 61 * SECOND))
+    }
+
+    @Test
+    fun `an image without a time is not fresh`() {
+        assertFalse(body.isFresh(60 * SECOND, 0))
     }
 }

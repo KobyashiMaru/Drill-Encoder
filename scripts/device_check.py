@@ -366,7 +366,7 @@ def person_depth(d):
     # the largest distance between the joints of one person. See docs/depth.md.
     reports, end = [], time.monotonic() + 40
     while time.monotonic() < end:
-        reports = re.findall(r"Depth lookups: (.*kept=(\d+)%  spread=([\d.]+)m)", d.log(d.camera_since))
+        reports = re.findall(r"Depth lookups: (.*kept=(\d+)%  spread=([\d.]+)m.*)", d.log(d.camera_since))
         apart = [report for report, _, spread in reports if float(spread) > MAX_SPREAD]
         if apart:
             raise Failed(f"the joints of one person are more than {MAX_SPREAD} m apart ({apart[0]})")
@@ -376,8 +376,8 @@ def person_depth(d):
         time.sleep(1)
     if not reports:
         raise NotRun("nobody was in view. Run it again with a person at 1.5 to 3 m")
-    raise Failed(f"too few joints got a depth within 40 s ({reports[-1][0]}). A phone that stands still has no depth. "
-                 "If it did not move, run this again and move it slowly from side to side")
+    raise Failed(f"too few joints got a depth within 40 s ({reports[-1][0]}). A phone that stands still has no depth, "
+                 "or only old depth. If it did not move, run this again and move it slowly from side to side")
 
 
 def camera_permission(d):

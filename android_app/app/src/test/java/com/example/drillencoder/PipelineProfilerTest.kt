@@ -115,6 +115,17 @@ class PipelineProfilerNormalTest : ProfilerTest() {
     }
 
     @Test
+    fun `the report tells for how many people the depth was too old`() {
+        PipelineProfiler.depthMedianHit()
+        repeat(3) { PipelineProfiler.depthKept(0, 0f, old = true) }
+        PipelineProfiler.depthKept(10, 0.4f)
+        assertTrue(report().contains("spread=0.4m  old=75%"))
+        Log.messages.clear()
+        PipelineProfiler.depthFail()
+        assertTrue(report().contains("old=0%"))
+    }
+
+    @Test
     fun `IPS counts the inferences, not the frames`() {
         repeat(15) { stage(Stage.INFERENCE_TOTAL, 2) }
         val header = report().lines().first()

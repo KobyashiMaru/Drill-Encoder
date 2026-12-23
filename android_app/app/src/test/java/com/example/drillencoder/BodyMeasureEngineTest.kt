@@ -14,6 +14,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** When the frames of these tests were taken, in nanoseconds. */
+private const val NOW = 60_000_000_000L
+
 /**
  * A camera of 640x480 px with a focal length of 500 px and its center in the middle, unless told otherwise.
  * The depth image shows the middle [shown] of the picture's height. On a Pixel 8 that is 0.75.
@@ -29,6 +32,8 @@ private class FakeFrame(
         output[1] = (input[1] - 0.5f) / shown + 0.5f
     }
 
+    override fun getTimestamp() = NOW
+
     override fun getCamera() = object : Camera() {
         override fun getImageIntrinsics() = object : CameraIntrinsics() {
             override fun getFocalLength() = floatArrayOf(fx, fy)
@@ -40,11 +45,13 @@ private class FakeFrame(
 
 /** A frame whose camera is gone, as after the session stopped. */
 private class BrokenFrame : Frame() {
+    override fun getTimestamp() = NOW
     override fun getCamera(): Camera = throw IllegalStateException("session is paused")
 }
 
 private class FakeDepth(private val w: Int = 160, private val h: Int = 120) : Image() {
     private val bytes: ByteBuffer = ByteBuffer.allocateDirect(w * h * 2)
+    var time = NOW
 
     fun put(x: Int, y: Int, millimeters: Int) = apply {
         // ARCore writes little endian
@@ -60,6 +67,7 @@ private class FakeDepth(private val w: Int = 160, private val h: Int = 120) : Im
         override fun getBuffer() = bytes
         override fun getRowStride() = w * 2
     })
+    override fun getTimestamp() = time
     override fun close() = Unit
 }
 
@@ -261,6 +269,7 @@ private class FakeConfidence(private val w: Int = 160, private val h: Int = 120)
         override fun getBuffer() = bytes
         override fun getRowStride() = w + 3
     })
+    override fun getTimestamp() = NOW
     override fun close() = Unit
 }
 
@@ -339,6 +348,22 @@ class MeasurePersonNormalTest {
         assertEquals(meters(2f, 2f, 2f, 0f), Scene(2f to 255, 2f to 255, 2f to 255, 6f to 255).measure(engine = engine).meters)
         assertEquals(meters(6f, 6f, 6f, 0f), Scene(6f to 255, 6f to 255, 6f to 255, 2f to 255).measure(engine = engine).meters)
         assertEquals(meters(0f, 0f), Scene(2f to 255, 2f to 255).measure(engine = engine).meters)
+    }
+
+    @Test
+    fun `depth that ARCore repeats while the phone is still gives no distance`() {
+        val scene = Scene(2f to 255, 2.1f to 255, 2.2f to 255)
+        scene.depth.time = NOW - 12_000_000_000L
+        assertEquals(meters(0f, 0f, 0f), scene.measure().meters)
+    }
+
+    @Test
+    fun `depth comes back as soon as ARCore measures again`() {
+        val engine = BodyMeasureEngine()
+        val old = Scene(2f to 255, 2f to 255, 2f to 255)
+        old.depth.time = NOW - 12_000_000_000L
+        assertEquals(meters(0f, 0f, 0f), old.measure(engine = engine).meters)
+        assertEquals(meters(3f, 3f, 3f), Scene(3f to 255, 3f to 255, 3f to 255).measure(engine = engine).meters)
     }
 }
 

@@ -27,7 +27,8 @@ class BodyMeasureEngine {
 
     /**
      * Measures the joints of one person and sets their x3d, y3d and z3d. A joint keeps its zeros when it has no depth,
-     * when its depth does not fit the rest of the body, or when ARCore trusts too few joints, see [BodyDepth].
+     * when its depth does not fit the rest of the body, when ARCore trusts too few joints, or when [depthImage] is old,
+     * see [BodyDepth].
      * @param confidenceImage ARCore's rating of [depthImage], from the same frame. Without it nothing is trusted
      */
     fun measurePerson(frame: Frame, depthImage: Image, confidenceImage: Image?, person: Person) {
@@ -49,7 +50,8 @@ class BodyMeasureEngine {
                 rating.buffer, rating.rowStride, depthImage.width, depthImage.height, depthX, depthY)
         }
 
-        val bodyDistance = bodyDepth.distance(depths, ratings, joints.size)
+        val fresh = bodyDepth.isFresh(frame.timestamp, depthImage.timestamp)
+        val bodyDistance = if (fresh) bodyDepth.distance(depths, ratings, joints.size) else -1f
         var kept = 0
         var nearest = Float.MAX_VALUE
         var farthest = 0f
@@ -64,7 +66,7 @@ class BodyMeasureEngine {
             nearest = minOf(nearest, position[2])
             farthest = maxOf(farthest, position[2])
         }
-        PipelineProfiler.depthKept(kept, if (kept > 0) farthest - nearest else 0f)
+        PipelineProfiler.depthKept(kept, if (kept > 0) farthest - nearest else 0f, old = !fresh)
     }
 
     /**

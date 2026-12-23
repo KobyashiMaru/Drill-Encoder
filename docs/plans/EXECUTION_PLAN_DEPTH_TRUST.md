@@ -1,7 +1,8 @@
 # Trusted depth: execution plan v1
 
 > **Status (2026-12-23):** approved by the owner on 2026-12-23 ("Build the fix first"), with OQ-1 (a), 3 trusted joints.
-> S1 to S4 are done. **Open: S5, the check on a phone, and OQ-2 (§7).**
+> OQ-2 (§7) was decided the same day ("Add the limit"): depth older than 1 s is dropped. S1 to S4 and the limit are done.
+> **Open: S5, a real person at a measured distance, and the speed.**
 > **Branch:** `IPS_improvement_dev` at `eed53c5`.
 > **Fixes:** TD-25 and TD-26 in [tech debt](../tech_debt.md).
 
@@ -115,19 +116,56 @@ S1, S2 with S3, and S4 are one commit each, with their docs. No new dependency, 
 The real Kotlin code ran on the 393 pictures of §2 and gave the same result as the calculation behind §3 for all 6,681
 joints. Two things differ from the plan:
 
-- **0.6% of the joints are more than 1 m off, not 0.35%.** §3 counted only joints with a score above 0.5. The app measures
+- **0.6% of the joints are more than 1 m off, not 0.35%**, and 0.8% with the limit of OQ-2. §3 counted only joints with a score above 0.5. The app measures
   all above 0.3. The goal of 1% is still met.
-- **The rule drops more good depth than §4 says.** Of the 28% that lose their depth, 70% were within 0.5 m. It hits the
-  case that matters most for drills: a phone held still, where ARCore's ratings fall.
+- **The rule drops more joints than §4 says.** Of the 28% that lose their depth, 70% were within 0.5 m. Many of them only
+  looked right, as the next section shows.
 
-| Joints with depth / more than 1 m off | All 393 | Phone and person move | Phone still, person still | Phone still, person moves |
-| --- | --- | --- | --- | --- |
-| Before | 100% / 3.5% | 100% / 1.3% | 100% / 0.7% | 100% / 0.3% |
-| **3 trusted joints (built)** | 72% / 0.6% | 89% / 0.7% | 79% / 0.2% | **43%** / 0% |
-| 2 trusted joints | 84% / 0.8% | 96% / 0.7% | 82% / 0.2% | **99%** / 0% |
-| 3, and the last distance of the body counts for 2 s more | 85% / 0.9% | 97% / 0.7% | 84% / 0.1% | 89% / 0% |
+### A still phone repeats its last depth image
 
-**OQ-2. Stay with 3 trusted joints?** Two joints meet the goal as well, keep more depth, and are a change of one constant.
-But in the 35 worst depth images they let some joints through, and a quarter of those are more than 1 m off. The last column is
-one step of 20 s with a sitting person. *Recommendation: record S5 first and compare both on that new data, because all numbers here
-come from the recordings that the rule was made with.*
+A second recording, 644 pictures, has the phone on a stand for a part of it. The camera saw pictures of people on a laptop screen,
+not a person, so **the distance of a real person at 2 m and 4 m is still open**. But together with the first recordings it
+shows how old the depth is. ARCore gives a depth image for each frame. If its timestamp is the same as before, it is the old
+one, only shifted to the new position of the camera ([Frame](https://developers.google.com/ar/reference/java/com/google/ar/core/Frame)).
+
+| Situation | Pictures with a new depth image | Age of the depth: middle | Worst 10% |
+| --- | --- | --- | --- |
+| Phone and person move | 86% | 0.1 s | 0.5 s |
+| Phone held still, person still | 29% | 1.1 s | 7.6 s |
+| Phone held still, person moves (20 s) | **0%** | **12 s** | 20 s |
+| Phone on a stand | 12% | 12 s | 30 s |
+
+In the longest still stretch, 30 s within 5 mm, all 90 pictures had the same depth image. So a person who moves or walks into
+the picture is measured with the depth of what was there before. It looked right in the recording only because the person
+stayed on the chair.
+
+With depth that is at most 0.5 s old (246 pictures of a real person) the rules differ little:
+
+| Rule | Joints with depth | > 1 m off |
+| --- | --- | --- |
+| None | 99% | 4.4% |
+| **3 trusted joints (built)** | 77% | 0.9% |
+| 2 trusted joints | 82% | 0.9% |
+| At least 15% of the depth image trusted | 81% | 0.6% |
+
+**OQ-2. What to do with old depth?**
+
+- (a) **Drop depth that is older than 1 s.** A joint shows a distance only if it was measured now. On a Pixel 8 this means:
+  no 3D while the phone is still, so none on a stand.
+- (b) Keep it as it is. A person who stays in place keeps a distance, and one who moves gets a wrong one that nothing marks as wrong.
+
+**Decided on 2026-12-23: (a), and 3 trusted joints stay.** It is the goal of this plan: a distance that fits, or none. 3D for
+drills that are filmed from a stand needs another source than ARCore on a Pixel 8: a phone with a depth sensor, or the planned
+Pure-Vision mode.
+
+The new code on the 393 pictures of §2:
+
+| | Joints with depth | > 1 m off | Largest spread in one person |
+| --- | --- | --- | --- |
+| Before this plan | 100% | 3.5% | 10.1 m |
+| 3 trusted joints | 72% | 0.6% | 1.6 m |
+| **3 trusted joints, depth at most 1 s old (built)** | 54% | 0.8% | 1.6 m |
+
+The share of wrong joints rises a little because the old depth in these recordings was mostly right: the person stayed on the
+chair. The recordings have nobody who moves away or walks in while the phone is still, so what the limit prevents is not
+measured. While the phone is held still and the person moves, no joint has depth.

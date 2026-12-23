@@ -57,10 +57,11 @@ judges the whole body:
 2. The body is at the median distance of the joints rated 128 or more. With fewer than 3 of them
    (`MIN_TRUSTED_JOINTS`) nobody knows where the body is, and all its joints stay without depth.
 3. A joint more than 1 m (`MAX_REACH`) from the body has no depth. It hit the background or something in front.
+4. Nobody has depth when the depth image is more than 1 s old (`MAX_AGE_NS`), see
+   [below](#the-phone-has-to-move).
 
-On recordings from a Pixel 8 (393 pictures, 2026-12-23) this cut the joints that are more than 1 m off from 3.5% to 0.6%.
-The price is high: 28% of the joints lost their depth, and 70% of those were within 0.5 m of the right one. It was worst
-while the phone was held still and the person moved, see [TD-28](tech_debt.md).
+On recordings from a Pixel 8 (393 pictures, 2026-12-23) this cut the joints that are more than 1 m off from 3.5% to 0.8%.
+The price is high: only 54% of the joints keep a depth. The rating and the fit cost 28% of them, and the age the rest.
 
 ## The phone has to move
 
@@ -73,8 +74,12 @@ fit it.
 Seen on a Pixel 8 on 2026-12-23: 100% of the lookups failed for the 60 s in which the phone stood still. When
 ARCore began to log `motion_stereo` errors, a sign that it was working on depth, that fell to 0 to 1% within
 2 s. In a run with the phone moving, the first good second came about 20 s after the start, long after the 4 s
-of the [startup](#startup). A phone that was moved and then held still in the hand kept good depth for the
-50 s that were recorded. Not known: how long it lasts on a stand. See [TD-21](tech_debt.md).
+of the [startup](#startup). See [TD-21](tech_debt.md).
+
+A phone that moved and then stands still keeps its last depth image. ARCore repeats it with each frame, shifted to
+the camera's position, and its timestamp stays the same. On a stand it was the same image for 30 s, and in a hand held
+still there was none new for 20 s. A person who moves then would get the distance of what was there before, so the app
+drops depth that is more than 1 s old. **On a Pixel 8 there is no 3D while the phone is still**, so none on a stand.
 
 ## Startup
 
