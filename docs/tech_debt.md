@@ -30,6 +30,7 @@ used again.
 | --- | --- | --- |
 | TD-6 | Trace sections stay open when a stage throws, which shifts the later sections in Perfetto. | `PipelineProfiler.end` is not in a `finally` for `ACQUIRE_CAMERA` and the YOLO stages. `ACQUIRE_CAMERA` throws at every start. |
 | TD-7 | The `%` column of the profiler is misleading, and the thread labels are wrong in 2D mode. | Stages that skip frames are divided by the average of all frames. Phase D of the [IPS plan](plans/IPS_optimization_plan_v2.md). |
+| TD-19 | The IPS label is rounded up: at 3 inferences per second it shows 4. | `IpsCounter` answers with the first inference after a full second and does not divide by the time that passed. Use the profiler for benchmarks. |
 
 ## Upkeep
 
@@ -39,4 +40,4 @@ used again.
 | TD-11 | `Person` and `Keypoint` are declared in the overlay's file, so the engine depends on a UI file for its types. | `OverlayView.kt` |
 | TD-12 | RenderScript is deprecated. | `YuvToRgbConverter.kt` |
 | TD-13 | The version on the start screen is typed by hand and can differ from `versionName`. | `activity_start.xml` |
-| TD-15 | `MainActivity.kt` holds both pipelines in about 940 lines, so neither has unit tests. The [device check](testing.md#device-check) covers 2D on a simulator, and 3D only on a phone. | |
+| TD-15 | `MainActivity.kt` holds both pipelines in about 810 lines. Only the calculations in `FrameLogic.kt` have unit tests. The [device check](testing.md#device-check) covers 2D on a simulator, and 3D only on a phone. | |

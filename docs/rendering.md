@@ -29,6 +29,6 @@ The activity is locked to portrait. An `OrientationEventListener` tracks how the
 
 - The rotation for the model is 90° in portrait, 0° or 180° in the two landscape positions, and 270°
   upside down.
-- In ToF mode, `MainActivity` rotates the keypoints back to the sensor image after inference, because
+- In ToF mode, `Rotation.toCameraImage` turns the keypoints back to the sensor image after inference, because
   depth and `transformCoordinates2d` both work in that space.
 - The back button, the IPS label and the console button turn with the phone. The console text does not.

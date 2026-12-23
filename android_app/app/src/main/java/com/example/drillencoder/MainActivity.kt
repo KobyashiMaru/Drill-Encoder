@@ -30,9 +30,7 @@ class MainActivity : AppCompatActivity() {
     private var bitmapBuffer: Bitmap? = null
 
     // IPS Counter Variables
-    private var inferencesProcessed = 0
-    private var currentIps = 0
-    private var lastIpsTimestamp = System.currentTimeMillis()
+    private val ipsCounter = IpsCounter(System.currentTimeMillis())
 
     // Adaptive Orientation State
     private var orientationEventListener: android.view.OrientationEventListener? = null
@@ -142,13 +140,7 @@ class MainActivity : AppCompatActivity() {
                         val deviceRotation = currentDeviceRotation
                         val sensorRotation = imageProxy.imageInfo.rotationDegrees
                         
-                        val rotationDegrees = when (deviceRotation) {
-                            android.view.Surface.ROTATION_0 -> sensorRotation // Portrait: Pass 90
-                            android.view.Surface.ROTATION_90 -> 0 // Landscape Left: Pass 0
-                            android.view.Surface.ROTATION_180 -> 270 // Upside Down
-                            android.view.Surface.ROTATION_270 -> 180 // Landscape Right
-                            else -> 90
-                        }
+                        val rotationDegrees = Rotation.ofImage(deviceRotation, portrait = sensorRotation)
                         
                         val bitmapToProcess = bitmapBuffer!!
                         
@@ -161,14 +153,9 @@ class MainActivity : AppCompatActivity() {
                                 overlayView.setResults(results)
 
                                 // IPS Counter Update
-                                inferencesProcessed++
-                                val currentTime = System.currentTimeMillis()
-                                if (currentTime - lastIpsTimestamp >= 1000) {
-                                    currentIps = inferencesProcessed
-                                    inferencesProcessed = 0
-                                    lastIpsTimestamp = currentTime
+                                ipsCounter.count(System.currentTimeMillis())?.let { ips ->
                                     val tvIps = findViewById<android.widget.TextView>(R.id.tvIps)
-                                    tvIps.text = "IPS: $currentIps"
+                                    tvIps.text = "IPS: $ips"
                                 }
                                 
                                 // Log keypoints if console is visible
@@ -491,7 +478,8 @@ class MainActivity : AppCompatActivity() {
                                 // 2. Global Depth Check for Sensor Warmup (Optimized Reuse)
                                 if (!isSensorWarmedUp) {
                                     try {
-                                        if (checkRobustWarmup(depth)) {
+                                        val pixels = depth.planes[0].buffer.order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                                        if (Warmup.isDone(pixels, depth.width, depth.height)) {
                                             isSensorWarmedUp = true
                                             runOnUiThread {
                                                  logToConsole("[SUCCESS] AE/AF Triggered & Converged (Global Depth).")
@@ -547,14 +535,9 @@ class MainActivity : AppCompatActivity() {
                             overlayView.setResults(transformedPersons)
 
                             // IPS Counter Update (ToF Mode)
-                            inferencesProcessed++
-                            val currentTime = System.currentTimeMillis()
-                            if (currentTime - lastIpsTimestamp >= 1000) {
-                                currentIps = inferencesProcessed
-                                inferencesProcessed = 0
-                                lastIpsTimestamp = currentTime
+                            ipsCounter.count(System.currentTimeMillis())?.let { ips ->
                                 val tvIps = findViewById<android.widget.TextView>(R.id.tvIps)
-                                tvIps.text = "IPS: $currentIps"
+                                tvIps.text = "IPS: $ips"
                             }
                             // Log keypoints if console is visible
                             if (findViewById<android.view.View>(R.id.consoleScrollView).visibility == android.view.View.VISIBLE) {
@@ -610,80 +593,17 @@ class MainActivity : AppCompatActivity() {
                                 try {
                                     // Strategy 2: Custom Rotation Engine
                                     val deviceRotation = currentDeviceRotation
-                                    val rotationDegrees = when (deviceRotation) {
-                                        android.view.Surface.ROTATION_0 -> 90f
-                                        android.view.Surface.ROTATION_90 -> 0f
-                                        android.view.Surface.ROTATION_180 -> 270f
-                                        android.view.Surface.ROTATION_270 -> 180f
-                                        else -> 90f
-                                    }
+                                    val rotationDegrees = Rotation.ofImage(deviceRotation)
                                     
                                     val bitmap = bitmapBuffer!!
                                     // Pass rotation to detector instead of creating rotated bitmap
-                                    val persons = yoloDetector.detect(bitmap, rotationDegrees.toInt())
+                                    val persons = yoloDetector.detect(bitmap, rotationDegrees)
 
                                     // Un-rotate keypoints to match Sensor Coordinates (Image Normalized)
                                     PipelineProfiler.begin(PipelineProfiler.Stage.KEYPOINT_UNROTATE)
-                                    val unrotatedPersons = persons.map { person ->
-                                        val newKpts = person.keypoints.map { kpt ->
-                                            // General Un-rotation Logic
-                                            // The detector sees 'rotated' view. kpt.x, kpt.y are normalized 0..1 relative to that.
-                                            // We need to map them back to the original 'bitmap' (Sensor image) coordinates 0..1.
-                                            
-                                            // 1. De-normalize to Pixels in Rotated Space
-                                            // Note: If rotation is 90 or 270, dimensions are swapped
-                                            val rotW = if (rotationDegrees == 90f || rotationDegrees == 270f) bitmap.height else bitmap.width
-                                            val rotH = if (rotationDegrees == 90f || rotationDegrees == 270f) bitmap.width else bitmap.height
-                                            
-                                            val rx = kpt.x * rotW
-                                            val ry = kpt.y * rotH
-                                            
-                                            // 2. Inverse Transform (Back to Original Bitmap Pixels)
-                                            val ox: Float
-                                            val oy: Float
-                                            
-                                            when (rotationDegrees) {
-                                                90f -> {
-                                                    // CW 90: (x, y) -> (y, H-x)
-                                                    // Inverse: ox = ry, oy = H - rx
-                                                    ox = ry
-                                                    oy = bitmap.height - rx
-                                                }
-                                                0f -> {
-                                                    // No rotation
-                                                    ox = rx
-                                                    oy = ry
-                                                }
-                                                180f -> {
-                                                    // 180 CW: (x, y) -> (W-x, H-y)
-                                                    ox = bitmap.width - rx
-                                                    oy = bitmap.height - ry
-                                                }
-                                                270f -> {
-                                                    // 270 CW: (x, y) -> (w-y, x)
-                                                    // Inverse: ox = w - ry, oy = rx
-                                                    ox = bitmap.width - ry
-                                                    oy = rx
-                                                }
-                                                else -> { ox = rx; oy = ry }
-                                            }
-                                            
-                                            // 3. Normalize back to Original Bitmap Dimensions
-                                            // Adaptive strategy: Map to Screen Coordinates (Portrait)
-                                            val normX: Float
-                                            val normY: Float
-                                            
-                                            // If we are in Landscape (0 or 180), we need to SWAP axes to match Portrait Overlay
-                                            // The Bitmap is Landscape (W > H). The Screen is Portrait (H > W).
-                                            // Always map to original bitmap dimensions (Sensor Space)
-                                            // ARCore's transformCoordinates2d handles rotation/aspect ratio correctly
-                                            normX = ox / bitmap.width
-                                            normY = oy / bitmap.height
-                                            
-                                            Keypoint(normX, normY, kpt.conf)
-                                        }
-                                        Person(newKpts)
-                                    }
+                                    val unrotatedPersons = Rotation.toCameraImage(
+                                        persons, rotationDegrees, bitmap.width, bitmap.height
+                                    )
                                     PipelineProfiler.end(PipelineProfiler.Stage.KEYPOINT_UNROTATE)
 
                                     // UI Counter-Rotation (Selective)
@@ -844,12 +764,7 @@ class MainActivity : AppCompatActivity() {
             override fun onOrientationChanged(orientation: Int) {
                 if (orientation == android.view.OrientationEventListener.ORIENTATION_UNKNOWN) return
 
-                val newRotation = when (orientation) {
-                    in 45..134 -> android.view.Surface.ROTATION_270 // Reversed for device rotation
-                    in 135..224 -> android.view.Surface.ROTATION_180
-                    in 225..314 -> android.view.Surface.ROTATION_90
-                    else -> android.view.Surface.ROTATION_0
-                }
+                val newRotation = Rotation.ofDevice(orientation)
 
                 if (newRotation != currentDeviceRotation) {
                     currentDeviceRotation = newRotation
@@ -891,51 +806,5 @@ class MainActivity : AppCompatActivity() {
         private const val TAG = "DrillEncoder"
         private const val REQUEST_CODE_PERMISSIONS = 10
         private val REQUIRED_PERMISSIONS = arrayOf(Manifest.permission.CAMERA)
-    }
-
-    private fun checkRobustWarmup(depth: android.media.Image): Boolean {
-        val buffer = depth.planes[0].buffer.order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-        val width = depth.width
-        val height = depth.height
-        val zoneRadius = 25 // 51x51 pixels
-
-        // Centers of 5 zones
-        val zones = listOf(
-            Pair(width / 2, height / 2),       // Center
-            Pair(zoneRadius, zoneRadius),      // Top-Left
-            Pair(width - zoneRadius, zoneRadius), // Top-Right
-            Pair(zoneRadius, height - zoneRadius), // Bot-Left
-            Pair(width - zoneRadius, height - zoneRadius) // Bot-Right
-        )
-
-        var centerValid = false
-        var cornersValidCount = 0
-
-        zones.forEachIndexed { index, (cx, cy) ->
-            var validPixels = 0
-            for (y in cy - zoneRadius..cy + zoneRadius) {
-                for (x in cx - zoneRadius..cx + zoneRadius) {
-                    if (x in 0 until width && y in 0 until height) {
-                        val indexPx = y * width + x
-                        val depthMm = DepthSampler.millimeters(buffer.get(indexPx))
-                        if (depthMm > 0) validPixels++
-                    }
-                }
-            }
-            val totalPixels = (zoneRadius * 2 + 1) * (zoneRadius * 2 + 1)
-            val validRatio = validPixels.toFloat() / totalPixels
-            
-            // Threshold: > 40% valid
-            val isValid = validRatio > 0.4f
-
-            if (index == 0) { // Center
-                if (isValid) centerValid = true
-            } else { // Corners
-                if (isValid) cornersValidCount++
-            }
-        }
-
-        // Success: Center + at least 2 Corners
-        return centerValid && (cornersValidCount >= 2)
     }
 }

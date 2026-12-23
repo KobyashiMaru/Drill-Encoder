@@ -35,11 +35,11 @@ intrinsics (`70b98ee`), device rotation (`c9db00a`).
 | **Pinhole 3D unprojection** | `BodyMeasureEngine.get3DJointPosition` | ✅ Completed |
 | **3×3 median depth filter** | `DepthSampler.getSmoothedDepth` | ✅ Completed |
 | **Spiral-search depth fallback** | `DepthSampler.getSpiralDepth` | ✅ Completed (7 px radius) |
-| **Robust 5-zone warmup detection** | `MainActivity.checkRobustWarmup` | ✅ Completed |
+| **Robust 5-zone warmup detection** | `Warmup.isDone` | ✅ Completed |
 | **YUV → RGB conversion** | `YuvToRgbConverter.kt` | ✅ Completed (RenderScript; optimization pending) |
 | **Skeleton overlay rendering** | `OverlayView.kt` | ✅ Completed |
 | **Startup wormhole animation** | `MainActivity.kt` | ✅ Completed |
-| **IPS counter** | `MainActivity.kt` | ✅ Completed |
+| **IPS counter** | `FrameLogic.kt` | ✅ Completed |
 | **Per-stage profiling** | `PipelineProfiler.kt` | ✅ Completed |
 | **Adaptive device-position intrinsics** | `MainActivity.kt`, `BodyMeasureEngine.kt` | ✅ Completed |
 | **Version display in menu** | `activity_start.xml` | ✅ Completed |

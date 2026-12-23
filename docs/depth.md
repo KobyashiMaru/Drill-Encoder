@@ -41,7 +41,7 @@ after the start all of them can fail, because there is no depth yet.
 
 ## Startup
 
-The sensor needs a moment before it gives valid depth. `MainActivity.checkRobustWarmup` looks at five
+The sensor needs a moment before it gives valid depth. `Warmup.isDone` looks at five
 zones of 51×51 px: the center and the four corners. A zone is valid when more than 40% of its pixels
 have depth. Warmup passes with a valid center and at least two valid corners.
 

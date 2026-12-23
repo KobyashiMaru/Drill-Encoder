@@ -37,7 +37,7 @@ In 2D mode the CameraX `cameraExecutor` runs every step in sequence, then posts 
 | `BodyMeasureEngine`, ARCore `Session` and `Frame` | GL thread |
 | `YoloDetector` | `processingExecutor` (ToF), `cameraExecutor` (2D) |
 | `YuvToRgbConverter` | GL thread (ToF), `cameraExecutor` (2D) |
-| `OverlayView` and all other views | main thread |
+| `OverlayView` and all other views, `IpsCounter` | main thread |
 
 `YoloDetector` and `BodyMeasureEngine` reuse buffers and have no locks. A second thread would corrupt
 them. `bitmapBuffer` is shared by the two ToF threads and is safe only because `isProcessing` keeps the
@@ -50,7 +50,7 @@ A keypoint passes through these spaces. Most past bugs came from mixing two of t
 | Space | Range | Where |
 | --- | --- | --- |
 | Model input, upright | 0..1 | Output of `YoloDetector.detect` |
-| Sensor image (`IMAGE_NORMALIZED`) | 0..1 | After the inverse rotation in `MainActivity`. Input of `BodyMeasureEngine` |
+| Sensor image (`IMAGE_NORMALIZED`) | 0..1 | After `Rotation.toCameraImage`. Input of `BodyMeasureEngine` |
 | Intrinsics image | pixels, usually 640×480 | Unprojection |
 | Depth image | pixels, usually 160×120 | Depth lookup |
 | View | 0..1 of the view | `OverlayView`, through `frame.transformCoordinates2d` |
@@ -63,7 +63,8 @@ All in `android_app/app/src/main/java/com/example/drillencoder/`.
 | File | Job |
 | --- | --- |
 | `StartActivity.kt` | Start screen: model and mode menus |
-| `MainActivity.kt` | Both camera pipelines, warmup, rotation, console, IPS counter |
+| `MainActivity.kt` | Both camera pipelines, loading screen, console, turning the buttons |
+| `FrameLogic.kt` | Calculations of the frame loop: rotation, warmup zones, IPS counter. Pure |
 | `YoloDetector.kt` | Interpreter, delegate choice, preprocessing ([inference](inference.md)) |
 | `PoseDecoder.kt` | Model output to people: decoding and NMS. Pure |
 | `BodyMeasureEngine.kt` | Unprojection to 3D ([depth](depth.md)) |

@@ -34,7 +34,7 @@ KEYPOINT = ["x: Float", "y: Float", "conf: Float", "x3d: Float = 0f", "y3d: Floa
 # Engine classes stay free of UI classes. The pure ones have no Android or ARCore import at all,
 # which is what lets their tests run on the JVM.
 ENGINE = ["BodyMeasureEngine.kt", "YoloDetector.kt", "PipelineProfiler.kt"]
-PURE = ["PoseDecoder.kt", "DepthSampler.kt"]
+PURE = ["PoseDecoder.kt", "DepthSampler.kt", "FrameLogic.kt"]
 
 
 def rel(path):

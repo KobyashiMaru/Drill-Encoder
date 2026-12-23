@@ -6,11 +6,12 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The decoding and depth code of the main branch at 873e827, copied as it was. Tests compare this
- * branch with it on random input, so an unintended change of a result shows up. Do not improve it.
+ * The decoding, depth and frame loop calculations of the main branch at 873e827, copied as they were.
+ * Tests compare this branch with them on random input, so an unintended change of a result shows up.
+ * Do not improve them.
  *
- * The only edits: the depth functions take a [DepthImage] instead of an Android image, and the entry
- * points are public.
+ * The only edits: a [DepthImage] and a [BitmapSize] stand in for Android images, the entry points are
+ * public, and the parts of `MainActivity` that sat inside its frame loop have a function around them.
  */
 class MainReference {
 
@@ -215,5 +216,168 @@ class MainReference {
              x += dx
              y += dy
          }
+    }
+
+    // --- MainActivity
+
+    class BitmapSize(val width: Int, val height: Int)
+
+    fun newRotation(orientation: Int): Int {
+        val newRotation = when (orientation) {
+            in 45..134 -> android.view.Surface.ROTATION_270 // Reversed for device rotation
+            in 135..224 -> android.view.Surface.ROTATION_180
+            in 225..314 -> android.view.Surface.ROTATION_90
+            else -> android.view.Surface.ROTATION_0
+        }
+        return newRotation
+    }
+
+    fun rotationDegrees2D(deviceRotation: Int, sensorRotation: Int): Int {
+        val rotationDegrees = when (deviceRotation) {
+            android.view.Surface.ROTATION_0 -> sensorRotation // Portrait: Pass 90
+            android.view.Surface.ROTATION_90 -> 0 // Landscape Left: Pass 0
+            android.view.Surface.ROTATION_180 -> 270 // Upside Down
+            android.view.Surface.ROTATION_270 -> 180 // Landscape Right
+            else -> 90
+        }
+        return rotationDegrees
+    }
+
+    fun rotationDegrees3D(deviceRotation: Int): Float {
+        val rotationDegrees = when (deviceRotation) {
+            android.view.Surface.ROTATION_0 -> 90f
+            android.view.Surface.ROTATION_90 -> 0f
+            android.view.Surface.ROTATION_180 -> 270f
+            android.view.Surface.ROTATION_270 -> 180f
+            else -> 90f
+        }
+        return rotationDegrees
+    }
+
+    fun unrotatedPersons(persons: List<Person>, rotationDegrees: Float, bitmap: BitmapSize): List<Person> {
+        val unrotatedPersons = persons.map { person ->
+            val newKpts = person.keypoints.map { kpt ->
+                // General Un-rotation Logic
+                // The detector sees 'rotated' view. kpt.x, kpt.y are normalized 0..1 relative to that.
+                // We need to map them back to the original 'bitmap' (Sensor image) coordinates 0..1.
+
+                // 1. De-normalize to Pixels in Rotated Space
+                // Note: If rotation is 90 or 270, dimensions are swapped
+                val rotW = if (rotationDegrees == 90f || rotationDegrees == 270f) bitmap.height else bitmap.width
+                val rotH = if (rotationDegrees == 90f || rotationDegrees == 270f) bitmap.width else bitmap.height
+
+                val rx = kpt.x * rotW
+                val ry = kpt.y * rotH
+
+                // 2. Inverse Transform (Back to Original Bitmap Pixels)
+                val ox: Float
+                val oy: Float
+
+                when (rotationDegrees) {
+                    90f -> {
+                        // CW 90: (x, y) -> (y, H-x)
+                        // Inverse: ox = ry, oy = H - rx
+                        ox = ry
+                        oy = bitmap.height - rx
+                    }
+                    0f -> {
+                        // No rotation
+                        ox = rx
+                        oy = ry
+                    }
+                    180f -> {
+                        // 180 CW: (x, y) -> (W-x, H-y)
+                        ox = bitmap.width - rx
+                        oy = bitmap.height - ry
+                    }
+                    270f -> {
+                        // 270 CW: (x, y) -> (w-y, x)
+                        // Inverse: ox = w - ry, oy = rx
+                        ox = bitmap.width - ry
+                        oy = rx
+                    }
+                    else -> { ox = rx; oy = ry }
+                }
+
+                // 3. Normalize back to Original Bitmap Dimensions
+                // Adaptive strategy: Map to Screen Coordinates (Portrait)
+                val normX: Float
+                val normY: Float
+
+                // If we are in Landscape (0 or 180), we need to SWAP axes to match Portrait Overlay
+                // The Bitmap is Landscape (W > H). The Screen is Portrait (H > W).
+                // Always map to original bitmap dimensions (Sensor Space)
+                // ARCore's transformCoordinates2d handles rotation/aspect ratio correctly
+                normX = ox / bitmap.width
+                normY = oy / bitmap.height
+
+                Keypoint(normX, normY, kpt.conf)
+            }
+            Person(newKpts)
+        }
+        return unrotatedPersons
+    }
+
+    private var inferencesProcessed = 0
+    private var currentIps = 0
+    var lastIpsTimestamp = 0L
+
+    /** The new text of the IPS label, or null while it stays the same. */
+    fun ips(currentTime: Long): Int? {
+        inferencesProcessed++
+        if (currentTime - lastIpsTimestamp >= 1000) {
+            currentIps = inferencesProcessed
+            inferencesProcessed = 0
+            lastIpsTimestamp = currentTime
+            return currentIps
+        }
+        return null
+    }
+
+    fun checkRobustWarmup(depth: DepthImage): Boolean {
+        val buffer = depth.buffer
+        val width = depth.width
+        val height = depth.height
+        val zoneRadius = 25 // 51x51 pixels
+
+        // Centers of 5 zones
+        val zones = listOf(
+            Pair(width / 2, height / 2),       // Center
+            Pair(zoneRadius, zoneRadius),      // Top-Left
+            Pair(width - zoneRadius, zoneRadius), // Top-Right
+            Pair(zoneRadius, height - zoneRadius), // Bot-Left
+            Pair(width - zoneRadius, height - zoneRadius) // Bot-Right
+        )
+
+        var centerValid = false
+        var cornersValidCount = 0
+
+        zones.forEachIndexed { index, (cx, cy) ->
+            var validPixels = 0
+            for (y in cy - zoneRadius..cy + zoneRadius) {
+                for (x in cx - zoneRadius..cx + zoneRadius) {
+                    if (x in 0 until width && y in 0 until height) {
+                        val indexPx = y * width + x
+                        val pixel = buffer.get(indexPx).toInt()
+                        val depthMm = pixel and 0x1FFF
+                        if (depthMm > 0) validPixels++
+                    }
+                }
+            }
+            val totalPixels = (zoneRadius * 2 + 1) * (zoneRadius * 2 + 1)
+            val validRatio = validPixels.toFloat() / totalPixels
+
+            // Threshold: > 40% valid
+            val isValid = validRatio > 0.4f
+
+            if (index == 0) { // Center
+                if (isValid) centerValid = true
+            } else { // Corners
+                if (isValid) cornersValidCount++
+            }
+        }
+
+        // Success: Center + at least 2 Corners
+        return centerValid && (cornersValidCount >= 2)
     }
 }

@@ -33,10 +33,14 @@ one for edge cases, with at least 8 tests each.
 | `DepthSampler` | 11 | 10 |
 | `BodyMeasureEngine` | 11 | 11 |
 | `PipelineProfiler` | 9 | 10 |
+| `Rotation`: choice of rotation | 10 | 9 |
+| `Rotation`: keypoints back to the camera image | 10 | 10 |
+| `Warmup` | 10 | 12 |
+| `IpsCounter` | 9 | 10 |
 
 The other components need Android itself. Their tests are [planned](plans/EXECUTION_PLAN_TESTS.md).
 
-- **Same results as `main`:** `MainReference.kt` is a copy of the decoding and depth code of `main` at `873e827`.
+- **Same results as `main`:** `MainReference.kt` is a copy of the decoding, depth and frame loop calculations of `main` at `873e827`.
   Tests compare it with the current code on random input. If a change is meant to alter results, limit the
   comparison to what stays the same and say why.
 - **Android classes on the JVM:** `Log` and `Image` in `src/test/java/android/` replace the real ones, which only
