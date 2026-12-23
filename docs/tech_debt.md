@@ -9,8 +9,8 @@ used again.
 
 | Id | Gap | Evidence |
 | --- | --- | --- |
-| TD-1 | Depth beyond 8.19 m comes out too small: 9 m reads as 0.81 m. | `DepthSampler` masks with `0x1FFF`, but `acquireRawDepthImage16Bits` uses all 16 bits ([depth](depth.md)). |
-| TD-2 | The spiral search reaches 7 to 8 px, not the intended 15. 19% of lookups failed in one capture; a full search might recover some. | `spiralOffsets` in `DepthSampler.kt` holds 225 pairs. A radius of 15 needs 960. |
+| TD-1 | Depth beyond 8.19 m comes out too small. A background at 10 m reads as 1.8 m, a normal drill distance. [Plan](plans/EXECUTION_PLAN_DEPTH_FIXES.md). | `DepthSampler` masks with `0x1FFF`, but `acquireRawDepthImage16Bits` uses all 16 bits ([depth](depth.md)). |
+| TD-2 | The spiral search reaches 7 to 8 px, but the code says 15. After startup only 0 to 8% of lookups fail, so a wider search has little to recover. [Plan](plans/EXECUTION_PLAN_DEPTH_FIXES.md). | `spiralOffsets` in `DepthSampler.kt` holds 225 pairs. A radius of 15 needs 960. |
 | TD-3 | A joint without depth shows `(0, 0, 0)`, which looks like a real position at the camera. | Each detection creates new `Keypoint` objects with zeros. Later features need a way to tell "not measured" apart, which touches a contract. |
 | TD-8 | Suspected: in 2D mode the skeleton is offset from the person. | `PreviewView` crops the image to fill the screen, and the overlay does not account for it. |
 | TD-9 | Suspected: a skewed image on phones whose camera rows have padding. | `YuvToRgbConverter` copies the Y plane without looking at `rowStride`. |

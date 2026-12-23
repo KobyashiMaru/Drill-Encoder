@@ -23,7 +23,8 @@ itself, so it needs to know which pixels are really missing.
 `acquireRawDepthImage16Bits` gives millimeters in all 16 bits, up to 65,535
 ([ARCore reference](https://developers.google.com/ar/reference/java/com/google/ar/core/Frame), checked
 2026-12-23). The code keeps only the low 13 bits, which was right for the older method. Depth beyond
-8.19 m therefore comes out too small ([TD-1](tech_debt.md)). A person at drill distance is not affected.
+8.19 m therefore comes out too small ([TD-1](tech_debt.md)). A person at drill distance reads correctly, but
+a keypoint that lands on a background at 10 m reads as 1.8 m.
 
 ## Lookup
 
@@ -34,7 +35,8 @@ itself, so it needs to know which pixels are really missing.
 3. If that fails too, `get3DJointPosition` returns `null`. The joint then keeps the default `(0, 0, 0)`,
    not its last valid position ([TD-3](tech_debt.md)).
 
-In the first 2026-05-17 capture the median found 74% of the lookups, the spiral 7%, and 19% failed.
+In the 2026-05-17 captures 0 to 8% of the lookups failed once the sensor was running. In the first seconds
+after the start all of them can fail, because there is no depth yet.
 
 ## Startup
 
