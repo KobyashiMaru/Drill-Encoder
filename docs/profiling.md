@@ -49,7 +49,7 @@ Add the result to [benchmarks](benchmarks.md).
 | `YUV_TO_RGB` above 10 ms | RenderScript on the GL thread | Matters only once inference is fast |
 | `FRAME_TOTAL` is more than 10 ms above the sum of its stages | Something without a stage, often the wait for vsync | Perfetto |
 | Depth `spiral` above 30% | Reflective surface, motion blur, keypoints at the body's edge | Scene and distance |
-| Depth `fail` above 15% | No depth near the keypoint | Light, distance (0.5 to 3 m works best), [TD-2](tech_debt.md) |
+| Depth `fail` above 15% | No depth near the keypoint | Light, distance (0.5 to 3 m works best). Normal in the first seconds. [Search radius](depth.md) |
 
 The plan: [IPS optimization v2](plans/IPS_optimization_plan_v2.md).
 

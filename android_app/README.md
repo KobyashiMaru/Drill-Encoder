@@ -88,7 +88,7 @@ To ensure optimal performance and functionality, particularly for the **ToF (Tim
     * Final Decision: 
         - **Implement `getSpiralDepth`**: A new private function to search for valid depth.
             - Uses a `static final int[]` lookup table for offsets `(dx, dy)`.
-            - Limit radius to ~15 pixels.
+            - Limit radius to ~15 pixels. (It never went past 8. Set to 7 on 2026-12-23, see `docs/depth.md`.)
             - Returns the first valid non-zero depth found.
         - **Robust Warmup Check (`checkRobustWarmup`)**:
             - Scan 5 zones: Center, TL, TR, BL, BR (51x51 pixels each).

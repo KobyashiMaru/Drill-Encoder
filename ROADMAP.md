@@ -8,7 +8,8 @@
 - **Done:** per-stage profiling (`d2d43c5`). The start screen can switch between FP32 and FP16. The agent
   harness: topic docs, a completion gate and the first unit tests
   ([plan](docs/plans/EXECUTION_PLAN_HARNESS.md)).
-- **Blocked on a phone:** which hardware runs the model is unknown. The times look like the CPU.
+- **Blocked on a phone:** which hardware runs the model is unknown. The times look like the CPU. The depth range
+  fix needs its [phone checks](docs/plans/EXECUTION_PLAN_DEPTH_FIXES.md).
 - **Next:** phase A of the [v2 IPS plan](docs/plans/IPS_optimization_plan_v2.md), which shows the active
   delegate in each profiler summary, then phase B, the comparison of models and delegates. The plan waits for
   the owner's go. Read its [corrections](docs/plans/README.md) first.
@@ -33,7 +34,7 @@ intrinsics (`70b98ee`), device rotation (`c9db00a`).
 | **CameraX 2D-only mode** | `MainActivity.kt` | ✅ Completed |
 | **Pinhole 3D unprojection** | `BodyMeasureEngine.get3DJointPosition` | ✅ Completed |
 | **3×3 median depth filter** | `DepthSampler.getSmoothedDepth` | ✅ Completed |
-| **Spiral-search depth fallback** | `DepthSampler.getSpiralDepth` | 🚧 Partial, short radius ([TD-2](docs/tech_debt.md)) |
+| **Spiral-search depth fallback** | `DepthSampler.getSpiralDepth` | ✅ Completed (7 px radius) |
 | **Robust 5-zone warmup detection** | `MainActivity.checkRobustWarmup` | ✅ Completed |
 | **YUV → RGB conversion** | `YuvToRgbConverter.kt` | ✅ Completed (RenderScript; optimization pending) |
 | **Skeleton overlay rendering** | `OverlayView.kt` | ✅ Completed |

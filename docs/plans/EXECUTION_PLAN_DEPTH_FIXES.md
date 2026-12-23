@@ -1,7 +1,8 @@
 # Depth range and search radius: execution plan v1
 
-> **Status (2026-12-23):** approved by the owner on 2026-12-23 ("Approve the plan"), with OQ-1 (a), 7 px. In
-> progress.
+> **Status (2026-12-23):** approved by the owner on 2026-12-23 ("Approve the plan"), with OQ-1 (a), 7 px.
+> S1 (`114baf7`) and S2 are done and committed, not pushed. The gate passes with 18 unit tests.
+> **Open: S3, the checks on a phone (§5).** No phone was connected.
 > **Branch:** `IPS_improvement_dev` at `6ba593d`.
 > **Fixes:** TD-1 and TD-2 in [tech debt](../tech_debt.md).
 

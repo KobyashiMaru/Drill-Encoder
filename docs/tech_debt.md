@@ -9,7 +9,6 @@ used again.
 
 | Id | Gap | Evidence |
 | --- | --- | --- |
-| TD-2 | The spiral search reaches 7 to 8 px, but the code says 15. After startup only 0 to 8% of lookups fail, so a wider search has little to recover. [Plan](plans/EXECUTION_PLAN_DEPTH_FIXES.md). | `spiralOffsets` in `DepthSampler.kt` holds 225 pairs. A radius of 15 needs 960. |
 | TD-3 | A joint without depth shows `(0, 0, 0)`, which looks like a real position at the camera. | Each detection creates new `Keypoint` objects with zeros. Later features need a way to tell "not measured" apart, which touches a contract. |
 | TD-8 | Suspected: in 2D mode the skeleton is offset from the person. | `PreviewView` crops the image to fill the screen, and the overlay does not account for it. |
 | TD-9 | Suspected: a skewed image on phones whose camera rows have padding. | `YuvToRgbConverter` copies the Y plane without looking at `rowStride`. |

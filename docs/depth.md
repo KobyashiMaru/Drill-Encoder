@@ -30,8 +30,9 @@ background at 10 m read as 1.8 m, which happened until 2026-12-23.
 
 1. `DepthSampler.getSmoothedDepth`: the median of the valid pixels in a 3×3 window.
 2. If the window is empty, `DepthSampler.getSpiralDepth` walks outward and returns the first valid pixel. It takes a
-   single raw pixel, because speed matters more than stability in the fallback. It tries 225 pixels, which
-   reaches 7 to 8 px from the keypoint, not the 15 px of `maxRadius` ([TD-2](tech_debt.md)).
+   single raw pixel, because speed matters more than stability in the fallback. It goes 7 px
+   to each side (`SPIRAL_RADIUS`), about 10 to 12 cm at 2 m. A wider search would recover little and could
+   return another body part or the background ([plan](plans/EXECUTION_PLAN_DEPTH_FIXES.md)).
 3. If that fails too, `get3DJointPosition` returns `null`. The joint then keeps the default `(0, 0, 0)`,
    not its last valid position ([TD-3](tech_debt.md)).
 

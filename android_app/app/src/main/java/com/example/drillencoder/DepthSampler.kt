@@ -92,39 +92,32 @@ class DepthSampler {
         fun millimeters(raw: Short): Int = raw.toInt() and 0xFFFF
 
         /**
-         * Pre-computed Spiral Offsets
-         * Generated for Radius 15 (Max)
-         * Interleaved dx, dy
+         * How far the spiral search goes, in depth pixels on each side. A wider search finds depth more
+         * often, but further from the joint: on another body part or on the background.
          */
-        private val spiralOffsets = IntArray(450).apply {
-             // Simple generator embedded in static block to keep code clean but offsets static
-             // In a real optimized build we might hardcode the array, but this runs once at class load.
-             var idx = 0
-             var x = 0
-             var y = 0
-             var dx = 0
-             var dy = -1
-             val maxRadius = 15
-             // Max iterations to cover roughly 15px radius box (~225 points * 2)
-             for (j in 0 until 900) { 
-                 if (-maxRadius <= x && x <= maxRadius && -maxRadius <= y && y <= maxRadius) {
-                     if (x != 0 || y != 0) { // Skip center (already checked)
-                         if (idx < size - 1) {
-                             this[idx++] = x
-                             this[idx++] = y
-                         } else {
-                            break
-                         }
-                     }
-                 }
-                 if (x == y || (x < 0 && x == -y) || (x > 0 && x == 1 - y)) {
-                     val t = dx
-                     dx = -dy
-                     dy = t
-                 }
-                 x += dx
-                 y += dy
-             }
+        private const val SPIRAL_RADIUS = 7
+        private const val SPIRAL_SIDE = 2 * SPIRAL_RADIUS + 1
+
+        /** Every pixel of the square around the center except the center, nearest ring first: dx, dy, dx, dy, ... */
+        private val spiralOffsets = IntArray((SPIRAL_SIDE * SPIRAL_SIDE - 1) * 2).apply {
+            var idx = 0
+            var x = 0
+            var y = 0
+            var dx = 0
+            var dy = -1
+            while (idx < size) {
+                if (x != 0 || y != 0) { // Skip center (already checked)
+                    this[idx++] = x
+                    this[idx++] = y
+                }
+                if (x == y || (x < 0 && x == -y) || (x > 0 && x == 1 - y)) {
+                    val t = dx
+                    dx = -dy
+                    dy = t
+                }
+                x += dx
+                y += dy
+            }
         }
     }
 }
