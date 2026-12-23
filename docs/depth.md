@@ -22,9 +22,9 @@ itself, so it needs to know which pixels are really missing.
 
 `acquireRawDepthImage16Bits` gives millimeters in all 16 bits, up to 65,535
 ([ARCore reference](https://developers.google.com/ar/reference/java/com/google/ar/core/Frame), checked
-2026-12-23). The code keeps only the low 13 bits, which was right for the older method. Depth beyond
-8.19 m therefore comes out too small ([TD-1](tech_debt.md)). A person at drill distance reads correctly, but
-a keypoint that lands on a background at 10 m reads as 1.8 m.
+2026-12-23). The value is unsigned, and a Kotlin `Short` is not, so read it only through
+`DepthSampler.millimeters`. The older `acquireRawDepthImage` had 13 bits. Masking to 13 bits here makes a
+background at 10 m read as 1.8 m, which happened until 2026-12-23.
 
 ## Lookup
 

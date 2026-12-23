@@ -28,8 +28,8 @@ They are in `android_app/app/src/test/` and run on the JVM, so they cover only t
 `PoseDecoder` and `DepthSampler`. To test logic from a class that needs Android or ARCore, move it into a
 pure file first and pass plain values in.
 
-Two tests in `DepthSamplerTest.kt` are named after a tech debt id. They describe today's wrong behavior, so
-that a fix shows up. Change them in the commit with the fix.
+A test named after a tech debt id describes today's wrong behavior, so that a fix shows up. Change it in the
+commit with the fix.
 
 ## What needs a phone
 

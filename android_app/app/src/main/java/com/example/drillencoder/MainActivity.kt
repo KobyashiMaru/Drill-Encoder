@@ -917,8 +917,7 @@ class MainActivity : AppCompatActivity() {
                 for (x in cx - zoneRadius..cx + zoneRadius) {
                     if (x in 0 until width && y in 0 until height) {
                         val indexPx = y * width + x
-                        val pixel = buffer.get(indexPx).toInt()
-                        val depthMm = pixel and 0x1FFF
+                        val depthMm = DepthSampler.millimeters(buffer.get(indexPx))
                         if (depthMm > 0) validPixels++
                     }
                 }

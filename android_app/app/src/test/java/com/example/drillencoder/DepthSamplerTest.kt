@@ -79,17 +79,28 @@ class DepthSamplerTest {
         assertEquals(3f, spiral(80, 60), 1e-4f)
     }
 
-    // The next two describe known gaps. Change them together with the fix.
+    @Test
+    fun `depth uses all 16 bits`() {
+        for (millimeters in listOf(1, 8191, 8192, 9000, 32768, 65535)) {
+            put(80, 60, millimeters)
+            assertEquals(millimeters / 1000f, smoothed(80, 60), 1e-3f)
+            assertEquals(millimeters / 1000f, spiral(83, 60), 1e-3f)
+        }
+    }
+
+    @Test
+    fun `the median sorts far depth after near depth`() {
+        put(79, 60, 2000)
+        put(80, 60, 3000)
+        put(81, 60, 40000)
+        assertEquals(3f, smoothed(80, 60), 1e-4f)
+    }
+
+    // This describes a known gap. Change it together with the fix.
 
     @Test
     fun `TD-2 the spiral misses a pixel 10 px away`() {
         put(90, 60, 3000)
         assertEquals(-1f, spiral(80, 60), 0f)
-    }
-
-    @Test
-    fun `TD-1 depth beyond 8191 mm wraps around`() {
-        put(80, 60, 9000)
-        assertEquals(0.808f, smoothed(80, 60), 1e-4f)
     }
 }

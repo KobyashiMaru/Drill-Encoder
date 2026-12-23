@@ -12,7 +12,7 @@ import java.util.Arrays
 class DepthSampler {
 
     // Cache for median filtering to avoid frequent object allocation (GC Friendly)
-    private val depthWindowCache = ShortArray(25) // 5x5 window
+    private val depthWindowCache = IntArray(9) // 3x3 window
 
     /**
      * Extract and calculate median depth from Raw Depth Buffer
@@ -30,14 +30,11 @@ class DepthSampler {
                 if (x < 0 || x >= width || y < 0 || y >= height) continue
 
                 val index = y * width + x
-                val pixel = buffer.get(index).toInt()
-
-                // Parse Raw Depth: first 13 bits are distance (mm)
-                val depthMm = pixel and 0x1FFF
+                val depthMm = millimeters(buffer.get(index))
                 
                 // Filter: Exclude 0 (Invalid)
                 if (depthMm > 0) {
-                    depthWindowCache[validCount++] = depthMm.toShort()
+                    depthWindowCache[validCount++] = depthMm
                 }
             }
         }
@@ -79,8 +76,7 @@ class DepthSampler {
             
             // Direct Raw Read (Faster than median filter for search)
             val index = ty * width + tx
-            val pixel = buffer.get(index).toInt()
-            val depthMm = pixel and 0x1FFF
+            val depthMm = millimeters(buffer.get(index))
             
             if (depthMm > 0) {
                 // Found valid pixel! Return immediately (Early Exit)
@@ -92,6 +88,9 @@ class DepthSampler {
     }
 
     companion object {
+        /** Raw 16-bit depth is unsigned: 0 means "no measurement", the maximum is 65535 mm. */
+        fun millimeters(raw: Short): Int = raw.toInt() and 0xFFFF
+
         /**
          * Pre-computed Spiral Offsets
          * Generated for Radius 15 (Max)
