@@ -214,7 +214,9 @@ def check_gradle():
     env, problem = gradle_env()
     if problem:
         return [problem], []
-    result = subprocess.run(["./gradlew", "--console=plain", "--continue", "--parallel", *GRADLE_TASKS],
+    # The two caches only skip work whose inputs did not change.
+    flags = ["--console=plain", "--continue", "--parallel", "--build-cache", "--configuration-cache"]
+    result = subprocess.run(["./gradlew", *flags, *GRADLE_TASKS],
                             cwd=APP, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     GRADLE_LOG.parent.mkdir(exist_ok=True)
     GRADLE_LOG.write_text(result.stdout, encoding="utf-8")
