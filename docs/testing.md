@@ -53,8 +53,20 @@ In `android_app/app/src/test/`. The gate runs them.
 
 In `android_app/app/src/androidTest/`, for components that need Android itself. The gate only compiles them. The
 [device check](#device-check) runs them first, as "component tests", in about 40 s. They do not open the camera.
-They are being [added](plans/EXECUTION_PLAN_TESTS.md).
 
+| Component | Normal | Edge |
+| --- | --- | --- |
+| `YoloDetector` | 10 | 12 |
+| `YuvToRgbConverter` | 8 | 10 |
+| `OverlayView` | 9 | 10 |
+| `BackgroundRenderer` | 9 | 9 |
+
+- **`YoloDetector` and people:** no test shows that a real model finds a person, because there is no photo of one
+  in the repo. The two real models are only tested on images without people. For everything around the model,
+  tests use small models that copy the image to the output, so a test can write a person into the pixels.
+  `scripts/make_test_models.py` makes them.
+- **Same results as `main`:** apart from `YoloDetector`, whose decoding moved to `PoseDecoder`, these components are
+  unchanged since `main`.
 - **Test names** have no spaces here. Android allows them only from API 30 on.
 
 `MainActivity` has no unit tests. The device check covers it as a whole.

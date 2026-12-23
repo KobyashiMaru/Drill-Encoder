@@ -11,7 +11,7 @@ used again.
 | --- | --- | --- |
 | TD-3 | A joint without depth shows `(0, 0, 0)`, which looks like a real position at the camera. | Each detection creates new `Keypoint` objects with zeros. Later features need a way to tell "not measured" apart, which touches a contract. |
 | TD-8 | Suspected: in 2D mode the skeleton is offset from the person. | `PreviewView` crops the image to fill the screen, and the overlay does not account for it. |
-| TD-9 | A skewed image on phones whose camera rows have padding. Not known whether a supported phone has it. | `YuvToRgbConverter` copies the Y plane without looking at `rowStride`. Seen on the simulator with a made-up image, 64 px wide with 80-byte rows: 28 of 48 rows were wrong. |
+| TD-9 | A skewed image on phones whose camera rows have padding. Not known whether a supported phone has it. | `YuvToRgbConverter` copies the Y plane without looking at `rowStride`. Seen on the simulator with a made-up image, 64 px wide with 80-byte rows: 38 of 48 rows were wrong. |
 | TD-17 | A joint just outside the right or bottom edge jumps to the left or top edge. | `PoseDecoder` takes every value from 1.0 up as pixels and divides it by 640. Both models give 0 to 1 and go slightly over: up to 1.0027 in one run. |
 
 ## Reliability
