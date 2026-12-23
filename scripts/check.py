@@ -220,13 +220,12 @@ def check_gradle():
                             cwd=APP, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     GRADLE_LOG.parent.mkdir(exist_ok=True)
     GRADLE_LOG.write_text(result.stdout, encoding="utf-8")
-    tests = unit_tests()
-    warns = [] if tests else ["testDebugUnitTest found no unit tests, so it proves nothing."]
     if result.returncode == 0:
-        return [], warns + ([f"{tests} unit tests passed"] if tests else [])
+        tests = unit_tests()
+        return [], [f"{tests} unit tests passed" if tests else "found no unit tests, so that part proves nothing"]
     wanted = re.compile(r"^e: |error:|Error:| FAILED$|^\s+\S*(?:Error|Exception)\b|^\s*> (?!Task|Run with|Get more)")
     lines = [line.strip() for line in result.stdout.splitlines() if wanted.search(line)]
-    return [*dict.fromkeys(lines[:30]), f"Full log: {rel(GRADLE_LOG)}"], warns
+    return [*dict.fromkeys(lines[:30]), f"Full log: {rel(GRADLE_LOG)}"], []
 
 
 def unit_tests():

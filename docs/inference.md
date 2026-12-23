@@ -1,7 +1,7 @@
 # Inference
 
-`YoloDetector` turns a bitmap into a list of `Person`. Code:
-`android_app/app/src/main/java/com/example/drillencoder/YoloDetector.kt`.
+`YoloDetector` turns a bitmap into a list of `Person`, with `PoseDecoder` for the last step. Code:
+`YoloDetector.kt` and `PoseDecoder.kt` in `android_app/app/src/main/java/com/example/drillencoder/`.
 
 ## Model
 
@@ -33,6 +33,8 @@ log line "Initialized using NNAPI" comes before that point too. It does not prov
 model, and the measured times suggest that it is the CPU.
 
 ## Post-processing
+
+In `PoseDecoder.decode`:
 
 - A candidate needs a score above 0.3. NMS then removes boxes that overlap a better one by more than
   0.5 IoU.

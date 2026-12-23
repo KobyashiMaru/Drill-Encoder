@@ -6,7 +6,8 @@
   on a cold Pixel 8, about 600 ms once it is warm. Every other stage is small. Numbers:
   [benchmarks](docs/benchmarks.md).
 - **Done:** per-stage profiling (`d2d43c5`). The start screen can switch between FP32 and FP16. The agent
-  harness: topic docs and a completion gate ([plan](docs/plans/EXECUTION_PLAN_HARNESS.md)).
+  harness: topic docs, a completion gate and the first unit tests
+  ([plan](docs/plans/EXECUTION_PLAN_HARNESS.md)).
 - **Blocked on a phone:** which hardware runs the model is unknown. The times look like the CPU.
 - **Next:** phase A of the [v2 IPS plan](docs/plans/IPS_optimization_plan_v2.md), which shows the active
   delegate in each profiler summary, then phase B, the comparison of models and delegates. The plan waits for
@@ -31,8 +32,8 @@ intrinsics (`70b98ee`), device rotation (`c9db00a`).
 | **ARCore RAW_DEPTH ToF mode** | `MainActivity.kt` | ✅ Completed |
 | **CameraX 2D-only mode** | `MainActivity.kt` | ✅ Completed |
 | **Pinhole 3D unprojection** | `BodyMeasureEngine.get3DJointPosition` | ✅ Completed |
-| **3×3 median depth filter** | `BodyMeasureEngine.getSmoothedDepth` | ✅ Completed |
-| **Spiral-search depth fallback** | `BodyMeasureEngine.getSpiralDepth` | 🚧 Partial, short radius ([TD-2](docs/tech_debt.md)) |
+| **3×3 median depth filter** | `DepthSampler.getSmoothedDepth` | ✅ Completed |
+| **Spiral-search depth fallback** | `DepthSampler.getSpiralDepth` | 🚧 Partial, short radius ([TD-2](docs/tech_debt.md)) |
 | **Robust 5-zone warmup detection** | `MainActivity.checkRobustWarmup` | ✅ Completed |
 | **YUV → RGB conversion** | `YuvToRgbConverter.kt` | ✅ Completed (RenderScript; optimization pending) |
 | **Skeleton overlay rendering** | `OverlayView.kt` | ✅ Completed |
@@ -55,7 +56,8 @@ Known gaps in the current code are in [tech debt](docs/tech_debt.md).
 - [ ] **Video playback module** — load a recorded drill clip and run the same pipeline offline for review.
 - [ ] **Segment analysis** — slice a drill into phases (setup / execution / follow-through) and compute per-segment metrics from the 3D keypoint stream.
 - [ ] **Drill scoring / feedback UI** — turn 3D pose deltas into actionable posture corrections (the project's stated end-goal).
-- [ ] **Unit tests** — none yet. Start with decoding, NMS and depth lookup.
+- [ ] **More tests** — decoding, NMS and depth lookup have unit tests. The warmup zones and both pipelines do
+  not ([TD-15](docs/tech_debt.md)).
 - [ ] **CI build** — run `scripts/check.py` in GitHub Actions once it has proved itself locally.
 - [ ] **Replace RenderScript** — deprecated upstream. Migration target likely `androidx.camera:camera-effects` or a CameraX-native ImageAnalysis pipeline that produces RGBA directly.
 - [ ] **Model retraining / domain adaptation** — current YOLOv11-Pose is COCO-trained; drill-specific poses (extreme angles, occluded joints behind sports equipment) may need fine-tuning.

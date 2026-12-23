@@ -1,7 +1,14 @@
 # Agent harness for Drill Encoder: execution plan v1
 
 > **Status (2026-12-23):** approved by the owner on 2026-12-23 ("Approve the plan"), with the recommended
-> answers: OQ-1 (a), OQ-2 (b), OQ-3 (a), OQ-4 (b). In progress.
+> answers: OQ-1 (a), OQ-2 (b), OQ-3 (a), OQ-4 (b). **Done the same day**, S0 to S6, not pushed.
+>
+> **Result:** the gate passes with 18 unit tests. In scratch copies it caught one planted error of each kind:
+> 13 for docs and contracts, and a compile error, a lint error and a wrong NMS threshold for Gradle.
+>
+> **Differences from the plan:** lint found no errors, so there is no lint baseline file. The gate also uses
+> Gradle's build and configuration caches. Writing the docs turned up more gaps than §2 lists, such as the
+> 8.19 m depth limit and the missing `onDestroy`. They are in [tech debt](../tech_debt.md).
 > **Branch:** `IPS_improvement_dev` at `91561d0`, with uncommitted profiling work (see S0).
 > **Sources:** [OpenAI, Harness engineering](https://openai.com/zh-Hant/index/harness-engineering/),
 > [Unhobbling agent harnesses](https://claude.dev/blog/unhobbling-agent-harnesses/), and the

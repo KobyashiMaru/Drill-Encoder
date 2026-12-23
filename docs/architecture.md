@@ -64,8 +64,10 @@ All in `android_app/app/src/main/java/com/example/drillencoder/`.
 | --- | --- |
 | `StartActivity.kt` | Start screen: model and mode menus |
 | `MainActivity.kt` | Both camera pipelines, warmup, rotation, console, IPS counter |
-| `YoloDetector.kt` | Interpreter, delegate choice, preprocessing, decoding, NMS ([inference](inference.md)) |
-| `BodyMeasureEngine.kt` | Depth lookup and unprojection to 3D ([depth](depth.md)) |
+| `YoloDetector.kt` | Interpreter, delegate choice, preprocessing ([inference](inference.md)) |
+| `PoseDecoder.kt` | Model output to people: decoding and NMS. Pure |
+| `BodyMeasureEngine.kt` | Unprojection to 3D ([depth](depth.md)) |
+| `DepthSampler.kt` | Depth lookup: median and spiral search. Pure |
 | `OverlayView.kt` | Draws the skeleton. Also declares `Person` and `Keypoint` ([rendering](rendering.md)) |
 | `YuvToRgbConverter.kt` | Camera YUV to RGB bitmap, with RenderScript |
 | `BackgroundRenderer.kt` | Draws the ARCore camera texture |
@@ -75,7 +77,8 @@ All in `android_app/app/src/main/java/com/example/drillencoder/`.
 | `ImageUtils.kt` | Unused ([TD-10](tech_debt.md)) |
 
 The engine files (`YoloDetector`, `BodyMeasureEngine`, `PipelineProfiler`) do not import UI classes, so
-that later features can use them without a camera screen. `scripts/check.py` enforces this.
+that later features can use them without a camera screen. The pure files import nothing from Android or
+ARCore, so that their tests run on the JVM. `scripts/check.py` enforces both.
 
 ## Downstream contracts
 

@@ -1,7 +1,8 @@
 # Depth and 3D positions
 
-`BodyMeasureEngine` turns a 2D keypoint and an ARCore depth image into a 3D position. Code:
-`android_app/app/src/main/java/com/example/drillencoder/BodyMeasureEngine.kt`.
+`BodyMeasureEngine` turns a 2D keypoint and an ARCore depth image into a 3D position. `DepthSampler` finds
+the depth. Code: `BodyMeasureEngine.kt` and `DepthSampler.kt` in
+`android_app/app/src/main/java/com/example/drillencoder/`.
 
 ## Unprojection
 
@@ -26,8 +27,8 @@ itself, so it needs to know which pixels are really missing.
 
 ## Lookup
 
-1. `getSmoothedDepth`: the median of the valid pixels in a 3×3 window.
-2. If the window is empty, `getSpiralDepth` walks outward and returns the first valid pixel. It takes a
+1. `DepthSampler.getSmoothedDepth`: the median of the valid pixels in a 3×3 window.
+2. If the window is empty, `DepthSampler.getSpiralDepth` walks outward and returns the first valid pixel. It takes a
    single raw pixel, because speed matters more than stability in the fallback. It tries 225 pixels, which
    reaches 7 to 8 px from the keypoint, not the 15 px of `maxRadius` ([TD-2](tech_debt.md)).
 3. If that fails too, `get3DJointPosition` returns `null`. The joint then keeps the default `(0, 0, 0)`,

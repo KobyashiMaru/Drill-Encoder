@@ -6,7 +6,7 @@ what is true today, read the topic docs.
 | Plan | Status |
 | --- | --- |
 | [IPS optimization v2](IPS_optimization_plan_v2.md) | **Active, not started.** Waits for the owner's go on phase A. Results go to [benchmarks](../benchmarks.md), not to the `exec_docs` file that it names. |
-| [Agent harness](EXECUTION_PLAN_HARNESS.md) | Approved 2026-12-23 |
+| [Agent harness](EXECUTION_PLAN_HARNESS.md) | Done 2026-12-23, not checked on a phone |
 | [Profiling instrumentation](profiling_instrumentation_plan.md) | Done in `d2d43c5`. Its phone checks are not recorded. |
 | [IPS optimization v1](IPS_optimization_plan.md) | Replaced by v2 |
 

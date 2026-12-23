@@ -66,4 +66,7 @@ dependencies {
 
     // Profiling
     implementation("androidx.tracing:tracing:1.2.0")
+
+    // Unit tests on the JVM
+    testImplementation("junit:junit:4.13.2")
 }

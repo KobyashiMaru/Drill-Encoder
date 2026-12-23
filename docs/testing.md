@@ -5,8 +5,8 @@ python3 scripts/check.py
 ```
 
 This is the completion gate. It runs its checks at the same time and prints how long each took. A run
-takes from a few seconds to about a minute, depending on what Gradle can reuse. `python3 scripts/check.py docs contracts` takes about a
-second and is enough for a change to docs only.
+takes about 10 to 40 s, depending on what Gradle can reuse. `python3 scripts/check.py docs contracts` takes
+about a second and is enough for a change to docs only.
 
 | Check | Proves | Does not prove |
 | --- | --- | --- |
@@ -21,6 +21,15 @@ It ends with what did not run. Say the same in your report.
 - **Known gaps** are listed in `KNOWN_GAPS` in the script with their [tech debt](tech_debt.md) id. When a
   gap is fixed, the check asks for the entry to be removed.
 - **Roadmap age** is a warning. It never fails the gate.
+
+## Unit tests
+
+They are in `android_app/app/src/test/` and run on the JVM, so they cover only the pure files:
+`PoseDecoder` and `DepthSampler`. To test logic from a class that needs Android or ARCore, move it into a
+pure file first and pass plain values in.
+
+Two tests in `DepthSamplerTest.kt` are named after a tech debt id. They describe today's wrong behavior, so
+that a fix shows up. Change them in the commit with the fix.
 
 ## What needs a phone
 
