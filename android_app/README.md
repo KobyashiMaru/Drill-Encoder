@@ -1,6 +1,6 @@
 # Drill Encoder Android App
 
-This is an Android application that uses a YOLOv11 Pose model to detect human poses and draw skeleton joints on the camera feed.
+This is an Android application that uses a YOLOv11 or YOLO26 pose model to detect human poses and draw skeleton joints on the camera feed.
 
 ## Prerequisites
 
@@ -16,8 +16,11 @@ This is an Android application that uses a YOLOv11 Pose model to detect human po
 
 ## Model
 
-The start screen offers two exports of the custom YOLOv11 model, both in `app/src/main/assets/`:
-`best_float32.tflite` and `best_float16.tflite`.
+The start screen offers four models: `yolov11n-640`, `yolov11n-416`, `yolov26n-640` and `yolov26n-416`. The number is the
+width and height of the input: 416 is faster, 640 sees people who are further away. The files are in
+`app/src/main/assets/`. See [inference](../docs/inference.md).
+
+The first start of each model takes a few seconds, while the phone prepares it for its GPU.
 
 ## Troubleshooting
 
@@ -35,16 +38,16 @@ To ensure optimal performance and functionality, particularly for the **ToF (Tim
 ### Operating System
 *   **Minimum**: Android 7.0 (Nougat) - API Level 24.
 *   **Recommended**: **Android 10.0 (Q) - API Level 29** or higher.
-    *   *Reason*: The app utilizes Android's **NNAPI** (Neural Network API) for hardware acceleration of the YOLO model, which is stable and preferred on Android 10+. Lower versions may fallback to slower GPU or CPU inference.
+    *   *Reason*: The app runs the YOLO model on the phone's GPU through OpenCL, and falls back to the much slower CPU where that fails. It is measured only on a Pixel 8 with Android 16.
 
 ### Hardware Dependencies
 *   **AR Capabilities**: Device **MUST** support **Google Play Services for AR (ARCore)**.
     *   *Check compatibility*: [ARCore Supported Devices](https://developers.google.com/ar/devices)
 *   **Depth (ToF Mode)**: Device **MUST** support the **ARCore Depth API**. A hardware **Time-of-Flight (ToF)** sensor is optional.
     *   Without such a sensor, as on the Pixel 8, ARCore works out depth from movement: move the phone slowly, or all depth values stay 0. See [depth](../docs/depth.md#the-phone-has-to-move).
-*   **Processor (SoC)**: High-performance chipset with NPU/GPU support.
+*   **Processor (SoC)**: High-performance chipset with a GPU that supports OpenCL.
     *   *Examples*: Qualcomm Snapdragon 865+, Google Tensor G2 or newer.
-    *   *Workload*: Real-time inference of YOLO-Pose (640x640 resolution) + ARCore depth processing requires significant compute power.
+    *   *Workload*: Real-time inference of YOLO-Pose (416x416 or 640x640 resolution) + ARCore depth processing requires significant compute power.
 *   **RAM**: **6GB** system RAM or higher recommended.
 
 ### Supported Devices 

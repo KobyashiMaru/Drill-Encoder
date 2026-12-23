@@ -62,7 +62,7 @@ class StartActivity : AppCompatActivity() {
     }
 
     private fun setupDropdowns() {
-        val models = listOf("Yolo V11N FP32", "Yolo V11N FP16")
+        val models = listOf("yolov11n-640", "yolov11n-416", "yolov26n-640", "yolov26n-416")
         val inferenceMethods = listOf("ToF", "MiDaS")
 
         val modelAdapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, models)

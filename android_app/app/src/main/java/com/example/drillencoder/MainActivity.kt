@@ -17,14 +17,18 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import java.nio.ByteBuffer
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
     private lateinit var overlayView: OverlayView
     private lateinit var focusRing: android.view.View
     private lateinit var previewView: PreviewView
-    private lateinit var yoloDetector: YoloDetector
+    @Volatile
+    private var yoloDetector: YoloDetector? = null // null until the model is loaded
     private val cameraExecutor = Executors.newSingleThreadExecutor()
     private lateinit var yuvConverter: YuvToRgbConverter
     private var bitmapBuffer: Bitmap? = null
@@ -60,26 +64,9 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        try {
-            // Determine model file from Intent
-            val modelType = intent.getStringExtra("MODEL_TYPE") ?: "Yolo V11N FP32"
-            val modelFilename = if (modelType == "Yolo V11N FP16") {
-                "best_float16.tflite"
-            } else {
-                "best_float32.tflite"
-            }
-            
-            // Ensure the model name matches what is in assets
-            yoloDetector = YoloDetector(this, modelFilename)
-            yuvConverter = YuvToRgbConverter(this)
-            Toast.makeText(this, "Model loaded: $modelType", Toast.LENGTH_SHORT).show()
-            logToConsole("Model loaded: $modelFilename ($modelType)")
-        } catch (e: Exception) {
-            Log.e(TAG, "Error initializing detector", e)
-            Toast.makeText(this, "Error initializing detector: ${e.message}", Toast.LENGTH_LONG).show()
-            logToConsole("Error initializing detector: ${e.message}")
-        }
-        
+        yuvConverter = YuvToRgbConverter(this)
+        loadModel()
+
         val btnToggleConsole = findViewById<android.widget.Button>(R.id.btnToggleConsole)
         val consoleScrollView = findViewById<android.widget.ScrollView>(R.id.consoleScrollView)
         
@@ -95,6 +82,39 @@ class MainActivity : AppCompatActivity() {
             finish()
         }
     }
+
+    /** Loads the chosen model on the thread that will run it. The first time on a phone this takes seconds. */
+    private fun loadModel() {
+        val modelType = intent.getStringExtra("MODEL_TYPE") ?: "yolov11n-640"
+        val modelFilename = when (modelType) {
+            "yolov11n-416" -> "yolov11n-416.tflite"
+            "yolov26n-640" -> "yolov26n-640.tflite"
+            "yolov26n-416" -> "yolov26n-416.tflite"
+            else -> "yolov11n-640.tflite"
+        }
+        logToConsole("Loading $modelFilename. The first time takes a few seconds.")
+        inferenceExecutor().execute {
+            try {
+                val detector = YoloDetector(this, modelFilename)
+                yoloDetector = detector
+                runOnUiThread {
+                    Toast.makeText(this, "Model loaded: $modelType (${detector.hardware})", Toast.LENGTH_SHORT).show()
+                    logToConsole("Model loaded: $modelFilename on the ${detector.hardware}")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error initializing detector", e)
+                runOnUiThread {
+                    Toast.makeText(this, "Error initializing detector: ${e.message}", Toast.LENGTH_LONG).show()
+                    logToConsole("Error initializing detector: ${e.message}")
+                }
+            }
+        }
+    }
+
+    private fun isToF() = intent.getStringExtra("INFERENCE_METHOD") == "ToF"
+
+    /** The one thread that may touch the detector. */
+    private fun inferenceExecutor() = if (isToF()) processingExecutor else cameraExecutor
 
     private fun logToConsole(message: String) {
         val tvConsole = findViewById<android.widget.TextView>(R.id.tvConsole)
@@ -123,6 +143,11 @@ class MainActivity : AppCompatActivity() {
                 .build()
                 .also {
                     it.setAnalyzer(cameraExecutor) { imageProxy ->
+                        val detector = yoloDetector
+                        if (detector == null) { // the model could not be loaded
+                            imageProxy.close()
+                            return@setAnalyzer
+                        }
                         PipelineProfiler.begin(PipelineProfiler.Stage.FRAME_TOTAL)
                         try {
                         // Efficient YUV -> RGB Conversion
@@ -146,7 +171,7 @@ class MainActivity : AppCompatActivity() {
                         
                         try {
                             PipelineProfiler.begin(PipelineProfiler.Stage.INFERENCE_TOTAL)
-                            val results = yoloDetector.detect(bitmapToProcess, rotationDegrees)
+                            val results = detector.detect(bitmapToProcess, rotationDegrees)
                             PipelineProfiler.end(PipelineProfiler.Stage.INFERENCE_TOTAL)
                             PipelineProfiler.begin(PipelineProfiler.Stage.OVERLAY_POST)
                             runOnUiThread {
@@ -257,10 +282,22 @@ class MainActivity : AppCompatActivity() {
     private var surfaceView: android.opengl.GLSurfaceView? = null
     private val bodyMeasureEngine = BodyMeasureEngine()
 
+    // Two pictures are on their way at the same time: while the model works on one, the next is prepared.
+    private val prepareExecutor = Executors.newSingleThreadExecutor()
     private val processingExecutor = Executors.newSingleThreadExecutor()
-    @Volatile
-    private var isProcessing = false
+    private val freeFrames = ArrayBlockingQueue<PreparedFrame>(2).apply { repeat(2) { add(PreparedFrame()) } }
+    private var imagePreparer: ImagePreparer? = null // prepareExecutor only
     private var lastProcessedTimestamp: Long = 0
+
+    /** One picture on its way to the model. It belongs to the thread that works on it. */
+    private class PreparedFrame {
+        var input: ByteBuffer? = null
+        var width = 0
+        var height = 0
+        var deviceRotation = 0
+        var rotation = 0
+    }
+
     @Volatile
     private var pendingDetection: List<Person>? = null
     // Add flag to track if initialization success has been logged
@@ -567,95 +604,7 @@ class MainActivity : AppCompatActivity() {
                         PipelineProfiler.end(PipelineProfiler.Stage.OVERLAY_POST)
                     }
 
-                    if (frame != null && frame.timestamp != lastProcessedTimestamp && !isProcessing) {
-                        isProcessing = true
-                        lastProcessedTimestamp = frame.timestamp
-
-                        try {
-                            PipelineProfiler.begin(PipelineProfiler.Stage.ACQUIRE_CAMERA)
-                            val cameraImage = frame.acquireCameraImage()
-                            PipelineProfiler.end(PipelineProfiler.Stage.ACQUIRE_CAMERA)
-                            try {
-                                if (bitmapBuffer == null || bitmapBuffer?.width != cameraImage.width || bitmapBuffer?.height != cameraImage.height) {
-                                    bitmapBuffer = Bitmap.createBitmap(cameraImage.width, cameraImage.height, Bitmap.Config.ARGB_8888)
-                                }
-                                // Efficient YUV -> RGB
-                                PipelineProfiler.begin(PipelineProfiler.Stage.YUV_TO_RGB)
-                                yuvConverter.yuvToRgb(cameraImage, bitmapBuffer!!)
-                                PipelineProfiler.end(PipelineProfiler.Stage.YUV_TO_RGB)
-                            } finally {
-                                cameraImage.close() // Close IMMEDIATELY on GL thread
-                            }
-
-                            processingExecutor.execute {
-                                val startTime = System.currentTimeMillis()
-                                PipelineProfiler.begin(PipelineProfiler.Stage.INFERENCE_TOTAL)
-                                try {
-                                    // Strategy 2: Custom Rotation Engine
-                                    val deviceRotation = currentDeviceRotation
-                                    val rotationDegrees = Rotation.ofImage(deviceRotation)
-                                    
-                                    val bitmap = bitmapBuffer!!
-                                    // Pass rotation to detector instead of creating rotated bitmap
-                                    val persons = yoloDetector.detect(bitmap, rotationDegrees)
-
-                                    // Un-rotate keypoints to match Sensor Coordinates (Image Normalized)
-                                    PipelineProfiler.begin(PipelineProfiler.Stage.KEYPOINT_UNROTATE)
-                                    val unrotatedPersons = Rotation.toCameraImage(
-                                        persons, rotationDegrees, bitmap.width, bitmap.height
-                                    )
-                                    PipelineProfiler.end(PipelineProfiler.Stage.KEYPOINT_UNROTATE)
-
-                                    // UI Counter-Rotation (Selective)
-                                    runOnUiThread {
-                                        val btnBack = findViewById<android.view.View>(R.id.btnBack)
-                                        val uiRotation = when (deviceRotation) {
-                                            android.view.Surface.ROTATION_0 -> 0f
-                                            android.view.Surface.ROTATION_90 -> -90f
-                                            android.view.Surface.ROTATION_180 -> -180f
-                                            android.view.Surface.ROTATION_270 -> 90f
-                                            else -> 0f
-                                        }
-                                        btnBack.rotation = uiRotation
-                                    }
-                                    
-                                    // Assign to volatile variable for consumption by GL thread
-                                    pendingDetection = unrotatedPersons
-                                    
-                                    // DIAGNOSTIC LOOP: Ensure we see 0 results if that's what we got
-                                    if (unrotatedPersons.isEmpty()) {
-                                        // runOnUiThread { logToConsole("ToF Detection returned 0 persons") }
-                                    }
-                                } catch (t: Throwable) {
-                                    Log.e(TAG, "Error in background processing", t)
-                                    runOnUiThread { logToConsole("Error ToF Processing: ${t.javaClass.simpleName} - ${t.message}") }
-                                } finally {
-                                    PipelineProfiler.end(PipelineProfiler.Stage.INFERENCE_TOTAL)
-                                    // DIAGNOSTIC: Log total time
-                                    val duration = System.currentTimeMillis() - startTime
-                                    // Log.d(TAG, "Frame processing took ${duration}ms")
-                                    if (duration > 1000) {
-                                         runOnUiThread { logToConsole("WARNING: Slow processing detected (${duration}ms)") }
-                                    }
-                                    isProcessing = false // Ensure lock is ALWAYS released
-                                }
-                            }
-                        } catch (e: com.google.ar.core.exceptions.ResourceExhaustedException) {
-                            // Log.e(TAG, "Resource Exhausted (ANTIGRAVITY CHECK): ${e.message}")
-                            isProcessing = false
-                        } catch (e: com.google.ar.core.exceptions.NotYetAvailableException) {
-                             // Strategy 3: Silence "CRITICAL" log for normal startup delay
-                             isProcessing = false
-                        } catch (t: Throwable) {
-                             // Catch EVERYTHING including OutOfMemoryError, LinkageError, etc.
-                             Log.e(TAG, "CRITICAL FAILURE in Frame Processing Loop", t)
-                             isProcessing = false
-                             runOnUiThread { logToConsole("CRITICAL: ${t.javaClass.simpleName} - ${t.message}") }
-                        }
-                    } else if (isProcessing) {
-                         // DIAGNOSTIC: Detect if we are stuck
-                         // Log.d(TAG, "Skipping frame: processing still in progress")
-                    }
+                    if (frame != null) startNextPicture(frame)
                 } catch (t: Throwable) {
                     Log.e(TAG, "Exception on the OpenGL thread", t)
                     if (!hasLoggedARCoreSuccess) {
@@ -677,6 +626,129 @@ class MainActivity : AppCompatActivity() {
 
     }
     
+    /** GL thread: takes the camera picture of [frame] if it is new and one of the two places is free. */
+    private fun startNextPicture(frame: com.google.ar.core.Frame) {
+        val detector = yoloDetector ?: return
+        if (frame.timestamp == lastProcessedTimestamp) return
+        val next = freeFrames.poll() ?: return
+        var cameraImage: android.media.Image? = null
+        try {
+            PipelineProfiler.begin(PipelineProfiler.Stage.ACQUIRE_CAMERA)
+            val image = try {
+                frame.acquireCameraImage()
+            } finally {
+                PipelineProfiler.end(PipelineProfiler.Stage.ACQUIRE_CAMERA)
+            }
+            cameraImage = image
+            lastProcessedTimestamp = frame.timestamp
+            prepareExecutor.execute { preparePicture(detector, image, next) }
+        } catch (e: Throwable) {
+            cameraImage?.close()
+            freeFrames.add(next)
+            when (e) {
+                is com.google.ar.core.exceptions.NotYetAvailableException, // normal in the first frames
+                is com.google.ar.core.exceptions.ResourceExhaustedException,
+                is RejectedExecutionException -> Unit // the screen is closing
+                else -> {
+                    Log.e(TAG, "CRITICAL FAILURE in Frame Processing Loop", e)
+                    runOnUiThread { logToConsole("CRITICAL: ${e.javaClass.simpleName} - ${e.message}") }
+                }
+            }
+        }
+    }
+
+    /** prepareExecutor: camera picture to model input. Then the model takes over on its own thread. */
+    private fun preparePicture(detector: YoloDetector, cameraImage: android.media.Image, next: PreparedFrame) {
+        try {
+            val bitmap: Bitmap
+            cameraImage.use { image ->
+                bitmap = bitmapBuffer?.takeIf { it.width == image.width && it.height == image.height }
+                    ?: Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888).also { bitmapBuffer = it }
+                PipelineProfiler.begin(PipelineProfiler.Stage.YUV_TO_RGB)
+                try {
+                    yuvConverter.yuvToRgb(image, bitmap)
+                } finally {
+                    PipelineProfiler.end(PipelineProfiler.Stage.YUV_TO_RGB)
+                }
+            }
+            PipelineProfiler.begin(PipelineProfiler.Stage.YOLO_PREPROCESS)
+            try {
+                val preparer = imagePreparer ?: ImagePreparer(detector.inputSize).also { imagePreparer = it }
+                val input = next.input ?: preparer.newInput().also { next.input = it }
+                next.width = bitmap.width
+                next.height = bitmap.height
+                next.deviceRotation = currentDeviceRotation
+                next.rotation = Rotation.ofImage(next.deviceRotation)
+                preparer.prepare(bitmap, next.rotation, input)
+            } finally {
+                PipelineProfiler.end(PipelineProfiler.Stage.YOLO_PREPROCESS)
+            }
+            processingExecutor.execute { findPeople(detector, next) }
+        } catch (t: Throwable) {
+            freeFrames.add(next)
+            reportProcessingError(t)
+        }
+    }
+
+    /** processingExecutor: model input to people, for the GL thread to pick up. */
+    private fun findPeople(detector: YoloDetector, next: PreparedFrame) {
+        val startTime = System.currentTimeMillis()
+        PipelineProfiler.begin(PipelineProfiler.Stage.INFERENCE_TOTAL)
+        try {
+            val persons = detector.detect(next.input!!)
+
+            // Un-rotate keypoints to match Sensor Coordinates (Image Normalized)
+            PipelineProfiler.begin(PipelineProfiler.Stage.KEYPOINT_UNROTATE)
+            val unrotatedPersons = try {
+                Rotation.toCameraImage(persons, next.rotation, next.width, next.height)
+            } finally {
+                PipelineProfiler.end(PipelineProfiler.Stage.KEYPOINT_UNROTATE)
+            }
+
+            // UI Counter-Rotation (Selective)
+            val uiRotation = when (next.deviceRotation) {
+                android.view.Surface.ROTATION_90 -> -90f
+                android.view.Surface.ROTATION_180 -> -180f
+                android.view.Surface.ROTATION_270 -> 90f
+                else -> 0f
+            }
+            runOnUiThread { findViewById<android.view.View>(R.id.btnBack).rotation = uiRotation }
+
+            // Assign to volatile variable for consumption by GL thread
+            pendingDetection = unrotatedPersons
+        } catch (t: Throwable) {
+            reportProcessingError(t)
+        } finally {
+            PipelineProfiler.end(PipelineProfiler.Stage.INFERENCE_TOTAL)
+            freeFrames.add(next) // ensure the place is ALWAYS free again
+            val duration = System.currentTimeMillis() - startTime
+            if (duration > 1000) runOnUiThread { logToConsole("WARNING: Slow processing detected (${duration}ms)") }
+        }
+    }
+
+    private fun reportProcessingError(t: Throwable) {
+        if (t is RejectedExecutionException) return // the screen is closing
+        Log.e(TAG, "Error in background processing", t)
+        runOnUiThread { logToConsole("Error ToF Processing: ${t.javaClass.simpleName} - ${t.message}") }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        // Close the detector on its own thread, after the pictures that are still on their way
+        val closeDetector = Runnable { yoloDetector?.close(); yoloDetector = null }
+        if (isToF()) {
+            prepareExecutor.execute {
+                processingExecutor.execute(closeDetector)
+                processingExecutor.shutdown()
+            }
+        } else {
+            cameraExecutor.execute(closeDetector)
+            processingExecutor.shutdown()
+        }
+        prepareExecutor.shutdown()
+        cameraExecutor.shutdown()
+    }
+
     override fun onPause() {
         super.onPause()
         displayRotationHelper?.onPause()
@@ -687,8 +759,7 @@ class MainActivity : AppCompatActivity() {
     
     // Override startCamera to choose based on intent
     private fun chooseCameraMethod() {
-        val inferenceMethod = intent.getStringExtra("INFERENCE_METHOD")
-        if (inferenceMethod == "ToF") {
+        if (isToF()) {
             startARCoreSession()
         } else {
             startCamera()

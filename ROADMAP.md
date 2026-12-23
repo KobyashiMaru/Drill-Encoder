@@ -2,17 +2,14 @@
 
 ## 📍 Current Focus (Last Update: 2026-12-23)
 
-- **Goal: v0.1.1, more inferences per second (IPS).** Inference is the bottleneck: 230 to 300 ms per frame
-  on a cold Pixel 8, about 600 ms once it is warm. Every other stage is small. Numbers:
-  [benchmarks](docs/benchmarks.md).
-- **Done:** per-stage profiling (`d2d43c5`). The start screen can switch between FP32 and FP16. The agent
-  harness: topic docs, a completion gate and the first unit tests
-  ([plan](docs/plans/EXECUTION_PLAN_HARNESS.md)).
-- **Blocked on a phone:** which hardware runs the model is unknown. The times look like the CPU. The depth range
-  fix needs its [phone checks](docs/plans/EXECUTION_PLAN_DEPTH_FIXES.md).
-- **Next:** phase A of the [v2 IPS plan](docs/plans/IPS_optimization_plan_v2.md), which shows the active
-  delegate in each profiler summary, then phase B, the comparison of models and delegates. The plan waits for
-  the owner's go. Read its [corrections](docs/plans/README.md) first.
+- **Goal reached: at least 15 inferences per second (IPS) on a Pixel 8.** ToF mode gives 24 to 30 from a cool start and about 17
+  after 10 minutes, up from about 3. The model runs on the GPU, and the next picture is prepared meanwhile
+  ([plan](docs/plans/EXECUTION_PLAN_IPS_V3.md), [benchmarks](docs/benchmarks.md)).
+- **New on the start screen:** YOLO11n and YOLO26n, each with an input of 640 or 416.
+- **Below the goal:** the 2D mode, with 11 to 14 on a hot phone. It works in sequence and waits for its rebuild as Pure-Vision.
+- **Found on the way:** 3D distances can be far off ([TD-25](docs/tech_debt.md)). They matter for scoring.
+- **Open on a phone:** the [checks of the depth range](docs/plans/EXECUTION_PLAN_DEPTH_FIXES.md), and which of the four models is
+  best for drills, which needs pictures with known joints.
 
 Earlier fixes: skeleton and preview mismatch (`194ed1f`), focus and exposure at startup (`002fa89`), camera
 intrinsics (`70b98ee`), device rotation (`c9db00a`).
@@ -28,8 +25,9 @@ intrinsics (`70b98ee`), device rotation (`c9db00a`).
 
 | Feature | Module | Status |
 | :--- | :--- | :--- |
-| **YOLOv11-Pose inference** | `YoloDetector.kt` | ✅ Completed (FP32 or FP16, chosen on the start screen) |
-| **NNAPI / GPU / CPU delegate fallback** | `YoloDetector.kt` | 🚧 Partial ([TD-5](docs/tech_debt.md)) |
+| **YOLOv11n and YOLO26n pose inference** | `YoloDetector.kt` | ✅ Completed (640 or 416 input, chosen on the start screen) |
+| **GPU inference with CPU fallback** | `YoloDetector.kt` | ✅ Completed |
+| **Overlapping frames** (prepare one while the model runs another) | `MainActivity.kt` | ✅ Completed (ToF mode) |
 | **ARCore RAW_DEPTH ToF mode** | `MainActivity.kt` | ✅ Completed |
 | **CameraX 2D-only mode** | `MainActivity.kt` | ✅ Completed |
 | **Pinhole 3D unprojection** | `BodyMeasureEngine.get3DJointPosition` | ✅ Completed |
@@ -49,8 +47,19 @@ intrinsics (`70b98ee`), device rotation (`c9db00a`).
 Known gaps in the current code are in [tech debt](docs/tech_debt.md).
 
 ### Short-term (v0.1.1)
-- [ ] **Improve IPS** — see Current Focus.
-- [ ] **Pure-visual (RGB-only 3D) solution** — for devices without ToF/LiDAR, and for a phone that stands still ([depth](docs/depth.md#the-phone-has-to-move)). Likely candidates: MiDaS monocular depth, or a learned 2D→3D lift on top of the existing 17 keypoints. Not yet scoped.
+- [x] **Improve IPS** — done for ToF mode, see Current Focus.
+- [ ] **Pure-Vision mode** — replaces the 2D mode (menu choice "MiDaS") with one that estimates depth from the camera
+  picture alone. The owner decided on 2026-12-23 to rebuild it, so the bugs of the 2D mode are not fixed. It would also
+  give depth on a phone that stands still, which ToF mode [does not](docs/depth.md#the-phone-has-to-move) on a Pixel 8.
+  Not yet scoped. Candidates, checked 2026-12-23:
+  - **Depth Anything 3**: only `DA3METRIC-LARGE` is listed as metric (0.35 billion parameters, Apache 2.0, needs the
+    focal length). The smaller Apache models give relative depth, not meters
+    ([README](https://github.com/ByteDance-Seed/Depth-Anything-3)). Speed is the risk: the small one takes 0.9 s to
+    several seconds per picture on a Pixel 8a, depending on the runtime
+    ([model card](https://huggingface.co/litert-community/Depth-Anything-3-Small)).
+  - **Apple Depth Pro 2**, if Apple devices are needed: gives meters, from 24 million parameters up, but the weights are
+    for non-commercial research only ([model card](https://huggingface.co/apple/DepthPro2)).
+  - **If both are too slow:** a learned 2D to 3D lift on top of the 17 keypoints, from the earlier version of this entry.
 - [ ] **AE/AF further testing** — the v0.1.1 fix landed but the To-Do flags "test more" on real-world variation (low light, fast motion, off-axis subjects).
 
 ### Long-term

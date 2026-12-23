@@ -9,8 +9,8 @@
 
 `YuvToRgbConverter` copies the camera planes into an NV21 array and converts it with a RenderScript
 intrinsic. RenderScript is deprecated ([TD-12](tech_debt.md)), and `build.gradle.kts` keeps it working
-with `renderscriptTargetApi = 30` and support mode. The conversion takes about 4 to 10 ms, small next to
-inference, so the IPS plan leaves it alone.
+with `renderscriptTargetApi = 30` and support mode. In ToF mode it runs on `prepareExecutor`, next to inference,
+so it slows the app down only if it takes longer than the model together with the preparation of the image.
 
 ## Skeleton
 

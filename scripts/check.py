@@ -33,7 +33,7 @@ KEYPOINT = ["x: Float", "y: Float", "conf: Float", "x3d: Float = 0f", "y3d: Floa
             "z3d: Float = 0f", "depthError: String? = null"]
 # Engine classes stay free of UI classes. The pure ones have no Android or ARCore import at all,
 # which is what lets their tests run on the JVM.
-ENGINE = ["BodyMeasureEngine.kt", "YoloDetector.kt", "PipelineProfiler.kt"]
+ENGINE = ["BodyMeasureEngine.kt", "YoloDetector.kt", "ImagePreparer.kt", "PipelineProfiler.kt"]
 PURE = ["PoseDecoder.kt", "DepthSampler.kt", "FrameLogic.kt"]
 
 
@@ -150,7 +150,7 @@ def check_contracts():
         found["menu lists"] = ("StartActivity.kt no longer has 'val models' and 'val inferenceMethods'. "
                                "Update check_contracts in scripts/check.py to read the menu.")
     for option in re.findall(r'"([^"]+)"', " ".join(options)):
-        if f'== "{option}"' not in main and f'?: "{option}"' not in main:
+        if not any(use in main for use in (f'== "{option}"', f'?: "{option}"', f'"{option}" ->')):
             found[f"menu option {option}"] = ("StartActivity.kt offers it, but MainActivity.kt has no branch for it. "
                                               "Add the branch or remove the option.")
 

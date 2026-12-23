@@ -5,11 +5,12 @@ what is true today, read the topic docs.
 
 | Plan | Status |
 | --- | --- |
-| [IPS optimization v2](IPS_optimization_plan_v2.md) | **Active, not started.** Waits for the owner's go on phase A. Results go to [benchmarks](../benchmarks.md), not to the `exec_docs` file that it names. |
+| [IPS v3: GPU, overlapping frames, four models](EXECUTION_PLAN_IPS_V3.md) | Done 2026-12-23. The goal is reached in ToF mode. Open: a person at a measured 10 m, and the skeleton in the other landscape position |
 | [Unit and device tests](EXECUTION_PLAN_TESTS.md) | Done 2026-12-23. **Three checks by eye on a real Pixel 8 are open** |
 | [Depth range and search radius](EXECUTION_PLAN_DEPTH_FIXES.md) | Code done 2026-12-23. **Phone checks (§5) open** |
 | [Agent harness](EXECUTION_PLAN_HARNESS.md) | Done 2026-12-23, not checked on a phone |
 | [Profiling instrumentation](profiling_instrumentation_plan.md) | Done in `d2d43c5`. Its phone checks are not recorded. |
+| [IPS optimization v2](IPS_optimization_plan_v2.md) | Replaced by v3. Its phase D (the `%` column, [TD-7](../tech_debt.md)) is not done |
 | [IPS optimization v1](IPS_optimization_plan.md) | Replaced by v2 |
 
 ## Corrections to the v2 IPS plan

@@ -13,8 +13,9 @@ The goal is a row in `docs/benchmarks.md` that a later run can be compared with.
 1. Check for a phone with `adb devices` (`adb` is in the SDK's `platform-tools/`). Without one, stop and say
    so. An emulator or an estimate does not replace the measurement.
 2. Install the debug build, start the capture, then ask the owner to open the app and run the scenario. The
-   capture has to start first, because the delegate is logged only once. A comparison takes one 30 s run per
-   variant with 5 minutes of rest between runs. Tell the owner the total time before you start.
+   capture has to start first, because the model and its hardware are logged only once. A comparison takes one
+   30 s run per variant, each from the same battery and skin temperature (`docs/profiling.md`), so about 5
+   minutes per run. Tell the owner the total time before you start.
 
    ```bash
    adb logcat -c && adb logcat -s PipelineProfiler:D YoloDetector:D DrillEncoder:W > capture.log

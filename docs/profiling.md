@@ -8,11 +8,19 @@
 Conditions change the numbers more than most code changes do. The Pixel 8 slows down about 2× within 60 to
 90 s of inference, so:
 
-- Start cold: 5 minutes of rest between runs. A 30 s run is enough to compare variants.
+- Start every run at the same temperature: the battery within 0.3 °C of the first run, the skin sensor within 0.4 °C, and
+  thermal status 0. A fixed rest does not ensure that. The battery alone is not enough, because it lags: in one run of
+  40 s the skin sensor rose from 36.9 to 41.4 °C while the battery fell from 36.8 to 36.4 °C.
+- A 30 s run is enough to compare variants.
 - Same scene, screen at 50% brightness, other apps closed, on-screen console closed.
-- Note the model, the mode, and whether the phone was charging.
+- Note the model, the mode, both temperatures at the start, and whether the phone was charging.
 
-Start the capture **before** the app. The delegate is logged once, at startup.
+```bash
+adb shell dumpsys battery | grep temperature                                  # 365 is 36.5 °C
+adb shell dumpsys thermalservice | grep -E "Thermal Status|VIRTUAL-SKIN,"      # below "Current temperatures"
+```
+
+Start the capture **before** the app. The model and its hardware are logged once, at startup.
 
 ```bash
 adb logcat -c && adb logcat -s PipelineProfiler:D YoloDetector:D DrillEncoder:W > capture.log
@@ -36,30 +44,30 @@ Add the result to [benchmarks](benchmarks.md).
 
 ## Read the result
 
-- In ToF mode `FRAME_TOTAL` (GL thread) and `INFERENCE_TOTAL` run in parallel. IPS is about
-  1000 / `INFERENCE_TOTAL`. In 2D mode everything is in sequence.
+- In ToF mode `FRAME_TOTAL`, `YUV_TO_RGB` + `YOLO_PREPROCESS`, and `INFERENCE_TOTAL` run at the same time. IPS is about
+  1000 / the longest of the three, and at most 30, the rate of the ARCore camera. In 2D mode everything is in sequence.
 - Ignore the `%` column of the raw log ([TD-7](tech_debt.md)).
 - A peak of more than 3× the average points to garbage collection, a sensor gap or driver scheduling.
 
 | You see | Likely cause | Next |
 | --- | --- | --- |
-| `YOLO_INFERENCE` dominates (today: 230 to 600 ms) | The model probably runs on the CPU | IPS plan v2, phases A and B |
-| `YOLO_PREPROCESS` above 10 ms (today: 25 to 55 ms) | `ImageProcessor` is rebuilt for each frame | IPS plan v2, phase C |
+| `YOLO_INFERENCE` above 100 ms | The model runs on the CPU | The log line of `YoloDetector` with the reason |
+| `YOLO_PREPROCESS` above 15 ms | A slow core, or something in `ImagePreparer` that is made anew for each picture | Perfetto |
 | `ACQUIRE_DEPTH` above 20 ms | The GL thread waits for the depth sensor | Acquire depth on another thread |
-| `YUV_TO_RGB` above 10 ms | RenderScript on the GL thread | Matters only once inference is fast |
+| `YUV_TO_RGB` + `YOLO_PREPROCESS` above `INFERENCE_TOTAL` | Preparing the picture holds the model up | A faster conversion ([TD-12](tech_debt.md)) |
 | `FRAME_TOTAL` is more than 10 ms above the sum of its stages | Something without a stage, often the wait for vsync | Perfetto |
 | Depth `spiral` above 30% | Reflective surface, motion blur, keypoints at the body's edge | Scene and distance |
 | Depth `fail` above 15% | No depth near the keypoint | Light, distance (0.5 to 3 m works best). Normal in the first seconds. [Search radius](depth.md) |
 
-The plan: [IPS optimization v2](plans/IPS_optimization_plan_v2.md).
+The plan: [IPS v3](plans/EXECUTION_PLAN_IPS_V3.md).
 
 ## Perfetto
 
 Use it when the stages do not explain the time. In Android Studio: Profiler, the app's process, CPU,
-System Trace, then 10 s of S2. Look at the GL thread and the inference thread:
+System Trace, then 10 s of S2. Look at the GL thread and the two worker threads:
 
-- Running (green): work on the CPU. If `YOLO_INFERENCE` is green, the model is not on an accelerator.
-- Uninterruptible sleep (orange): waiting for a driver, such as NNAPI, the GPU or the depth sensor.
+- Running (green): work on the CPU. If `YOLO_INFERENCE` is green, the model is not on the GPU.
+- Uninterruptible sleep (orange): waiting for a driver, such as the GPU or the depth sensor.
 - Runnable (yellow): waiting for a free core.
 
 A binder call of more than 20 ms in `SESSION_UPDATE` is ARCore itself. The app cannot fix it.
@@ -68,4 +76,4 @@ A binder call of more than 20 ms in `SESSION_UPDATE` is ARCore itself. The app c
 
 - Reuse buffers. New objects per frame lead to garbage collection pauses.
 - Return early in fallback paths.
-- Log a delegate change with its reason.
+- Log it with the reason when the model moves to other hardware.

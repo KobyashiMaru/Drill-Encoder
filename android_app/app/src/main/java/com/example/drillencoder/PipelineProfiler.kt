@@ -34,9 +34,9 @@ object PipelineProfiler {
         COORD_TRANSFORM("GL"),
         OVERLAY_POST("GL"),
         ACQUIRE_CAMERA("GL"),
-        YUV_TO_RGB("GL"),
+        YUV_TO_RGB("prep"),
         INFERENCE_TOTAL("bgExec"),
-        YOLO_PREPROCESS("bgExec"),
+        YOLO_PREPROCESS("prep"),
         YOLO_INFERENCE("bgExec"),
         YOLO_POSTPROCESS("bgExec"),
         KEYPOINT_UNROTATE("bgExec"),
@@ -138,7 +138,7 @@ object PipelineProfiler {
               .append(depthFails * 100 / depthTotal).append("%  (n=")
               .append(depthTotal).append(")")
         }
-        sb.append("\n  NOTE: GL and bgExec overlap; IPS bound by max(FRAME_TOTAL, INFERENCE_TOTAL)")
+        sb.append("\n  NOTE: GL, prep and bgExec overlap; IPS bound by max(FRAME_TOTAL, YUV_TO_RGB + YOLO_PREPROCESS, INFERENCE_TOTAL)")
         Log.d(TAG, sb.toString())
     }
 

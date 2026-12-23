@@ -52,11 +52,12 @@ In `android_app/app/src/test/`. The gate runs them.
 ### On a device
 
 In `android_app/app/src/androidTest/`, for components that need Android itself. The gate only compiles them. The
-[device check](#device-check) runs them first, as "component tests", in about 1.5 minutes. They do not open the camera.
+[device check](#device-check) runs them first, as "component tests", in 2 to 3 minutes. They do not open the camera.
 
 | Component | Normal | Edge |
 | --- | --- | --- |
-| `YoloDetector` | 10 | 12 |
+| `YoloDetector` | 12 | 13 |
+| `ImagePreparer` | 9 | 10 |
 | `YuvToRgbConverter` | 8 | 10 |
 | `OverlayView` | 9 | 10 |
 | `BackgroundRenderer` | 9 | 9 |
@@ -64,12 +65,14 @@ In `android_app/app/src/androidTest/`, for components that need Android itself. 
 | `ParticleView` | 9 | 9 |
 | `StartActivity` | 9 | 11 |
 
-- **`YoloDetector` and people:** no test shows that a real model finds a person, because there is no photo of one
-  in the repo. The two real models are only tested on images without people. For everything around the model,
-  tests use small models that copy the image to the output, so a test can write a person into the pixels.
+- **`YoloDetector` and people:** each model has to find a person that the test draws, in all four positions of the
+  phone, and nobody in an empty room. A drawing says nothing about the quality on real people. For everything around
+  the model, tests use small models that copy the image to the output, so a test can write a person into the pixels.
   `scripts/make_test_models.py` makes them.
-- **Same results as `main`:** apart from `YoloDetector`, whose decoding moved to `PoseDecoder`, these components are
-  unchanged since `main`.
+- **`GpuResultTest`** compares the GPU with the CPU for each model: the same people, sure joints within 3 pixels. It is
+  skipped on a simulator, which has no such GPU. Run it on a phone after each [export](inference.md#export).
+- **Same results as `main`:** apart from `YoloDetector`, whose parts are now `ImagePreparer` and `PoseDecoder`, these
+  components are unchanged since `main`.
 - **Start screen:** use `StartScreen` to open it. Espresso and `startActivitySync` wait for a still screen, and its
   particles never stop, so they hang.
 - **Test names** have no spaces here. Android allows them only from API 30 on.
@@ -84,9 +87,9 @@ python3 scripts/device_check.py --window   # the same, visible
 python3 scripts/device_check.py --phone    # a connected Pixel 8, compared with the last simulator run
 ```
 
-It runs the [component tests](#on-a-device), then uses the app as a user does: menus, both models, console, focus, turning, home and return, back, camera
+It runs the [component tests](#on-a-device), then uses the app as a user does: menus, the four models, console, focus, turning, home and return, back, camera
 permission, 3D. It fails on a crash, a freeze or an error in the log, and saves a screenshot for each check.
-A run on the simulator takes about 5 minutes.
+A run on the simulator takes about 6 minutes.
 
 - **Simulator:** it needs an Android Studio virtual device with the Pixel 8 profile. The script boots a copy that
   forgets everything afterwards, and shuts it down.
@@ -104,13 +107,14 @@ not that a result is right. Its speed says nothing about a phone.
 
 ## What needs a phone
 
-3D, depth, overlay position, warmup and speed. After a change to one of these, connect a
+3D, depth, overlay position, warmup, speed, and the results of the GPU. After a change to one of these, connect a
 [supported phone](../android_app/README.md), run `python3 scripts/device_check.py --phone`, and then look:
 
 1. ToF mode, one person at 1.5 to 3 m, phone moving slowly: the skeleton follows the body, and the console shows
    plausible distances.
 2. One person at a measured 10 m: the third number of each joint is near 10, or all three are 0.00.
-3. Turn the phone to both landscape positions: the skeleton still follows.
-4. The 2D mode (menu choice "MiDaS"): the skeleton appears on the person.
+3. In ToF mode, turn the phone to both landscape positions: the skeleton still follows.
+
+In the 2D mode (menu choice "MiDaS") the skeleton is known to be [in the wrong place](tech_debt.md#the-2d-mode).
 
 For speed, follow [profiling](profiling.md). If no phone is connected, report these as not checked.

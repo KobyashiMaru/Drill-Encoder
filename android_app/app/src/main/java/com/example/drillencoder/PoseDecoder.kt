@@ -8,23 +8,23 @@ import kotlin.math.min
  * the JVM.
  */
 object PoseDecoder {
-    const val INPUT_SIZE = 640
+    /** The values of one candidate: 4 for the box, 1 score, 17 keypoints with 3 each. */
+    const val VALUES = 56
     private const val CONF_THRESHOLD = 0.3f
     private const val IOU_THRESHOLD = 0.5f
 
     /**
-     * @param output the model output as [56][8400]: 0-3 box, 4 score, 5-55 keypoints
-     * @return one [Person] for each detection that is left after NMS, keypoints normalized to 0..1
+     * @param output the model output as [56][candidates]: 0-3 box, 4 score, 5-55 keypoints. All coordinates
+     * are 0..1 of the picture, and a little outside for a joint that the model places beyond the edge. The
+     * number of candidates depends on the input size: 8400 at 640, 3552 at 416.
+     * @return one [Person] for each detection that is left after NMS, keypoints as in the output
      */
     fun decode(output: Array<FloatArray>): List<Person> {
         val candidates = mutableListOf<Candidate>()
-        val numAnchors = 8400
-        
-        // output is [56][8400]
-        // 0-3: box, 4: score, 5-55: kpts
-        
-        for (i in 0 until numAnchors) {
-            val score = output[4][i]
+        val scores = output[4]
+
+        for (i in scores.indices) {
+            val score = scores[i]
             if (score > CONF_THRESHOLD) {
                 val cx = output[0][i]
                 val cy = output[1][i]
@@ -37,15 +37,7 @@ object PoseDecoder {
                 
                 val keypoints = mutableListOf<Keypoint>()
                 for (k in 0 until 17) {
-                    val rawX = output[5 + k * 3][i]
-                    val rawY = output[5 + k * 3 + 1][i]
-                    
-                    // Check if already normalized
-                    val kx = if (rawX < 1.0f && rawX > 0.0f) rawX else rawX / INPUT_SIZE
-                    val ky = if (rawY < 1.0f && rawY > 0.0f) rawY else rawY / INPUT_SIZE
-                    
-                    val kconf = output[5 + k * 3 + 2][i]
-                    keypoints.add(Keypoint(kx, ky, kconf))
+                    keypoints.add(Keypoint(output[5 + k * 3][i], output[6 + k * 3][i], output[7 + k * 3][i]))
                 }
                 
                 candidates.add(Candidate(x1, y1, x2, y2, score, keypoints))

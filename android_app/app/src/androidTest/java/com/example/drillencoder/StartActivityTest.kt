@@ -10,8 +10,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-private const val FP32 = "Yolo V11N FP32"
-private const val FP16 = "Yolo V11N FP16"
+private val ALL = listOf("yolov11n-640", "yolov11n-416", "yolov26n-640", "yolov26n-416")
+private val FIRST = ALL.first()
+private val LAST = ALL.last()
 
 private fun StartScreen.lastChoice() = cameraScreens.last().let { it.getStringExtra("MODEL_TYPE") to it.getStringExtra("INFERENCE_METHOD") }
 
@@ -22,8 +23,8 @@ class StartActivityNormalTest {
     fun close() = screen.close()
 
     @Test
-    fun the_menus_offer_two_models_and_two_modes() {
-        assertEquals(listOf(FP32, FP16), screen.options(screen.model))
+    fun the_menus_offer_four_models_and_two_modes() {
+        assertEquals(ALL, screen.options(screen.model))
         assertEquals(listOf("ToF", "MiDaS"), screen.options(screen.mode))
     }
 
@@ -36,7 +37,7 @@ class StartActivityNormalTest {
 
     @Test
     fun a_model_alone_is_not_enough() {
-        screen.choose(screen.model, FP32)
+        screen.choose(screen.model, FIRST)
         assertFalse(screen.open.isEnabled)
     }
 
@@ -49,32 +50,32 @@ class StartActivityNormalTest {
     @Test
     fun both_choices_turn_the_button_on_in_either_order() {
         screen.choose(screen.mode, "ToF")
-        screen.choose(screen.model, FP32)
+        screen.choose(screen.model, FIRST)
         assertTrue(screen.open.isEnabled)
         screen.recreate() // starts from an empty button again
-        screen.choose(screen.model, FP32)
+        screen.choose(screen.model, FIRST)
         screen.choose(screen.mode, "ToF")
         assertTrue(screen.open.isEnabled)
     }
 
     @Test
     fun every_combination_reaches_the_camera_screen() {
-        for (model in listOf(FP32, FP16)) for (mode in listOf("ToF", "MiDaS")) {
+        for (model in ALL) for (mode in listOf("ToF", "MiDaS")) {
             screen.choose(screen.model, model)
             screen.choose(screen.mode, mode)
             screen.tapOpen()
             assertEquals(model to mode, screen.lastChoice())
         }
-        assertEquals(4, screen.cameraScreens.size)
+        assertEquals(8, screen.cameraScreens.size)
     }
 
     @Test
     fun a_changed_mind_counts() {
-        screen.choose(screen.model, FP32)
+        screen.choose(screen.model, FIRST)
         screen.choose(screen.mode, "ToF")
-        screen.choose(screen.model, FP16)
+        screen.choose(screen.model, LAST)
         screen.tapOpen()
-        assertEquals(FP16 to "ToF", screen.lastChoice())
+        assertEquals(LAST to "ToF", screen.lastChoice())
     }
 
     @Test
@@ -114,7 +115,7 @@ class StartActivityEdgeTest {
 
     @Test
     fun an_emptied_choice_turns_the_button_off_again() {
-        screen.choose(screen.model, FP32)
+        screen.choose(screen.model, FIRST)
         screen.choose(screen.mode, "ToF")
         screen.choose(screen.model, "")
         assertFalse(screen.open.isEnabled)
@@ -122,7 +123,7 @@ class StartActivityEdgeTest {
 
     @Test
     fun the_same_choice_twice_changes_nothing() {
-        repeat(2) { screen.choose(screen.model, FP32) }
+        repeat(2) { screen.choose(screen.model, FIRST) }
         assertFalse(screen.open.isEnabled)
         repeat(2) { screen.choose(screen.mode, "ToF") }
         assertTrue(screen.open.isEnabled)
@@ -131,7 +132,7 @@ class StartActivityEdgeTest {
     @Test
     fun a_double_tap_asks_for_the_camera_twice() {
         // Today's behavior: two camera screens lie on top of each other
-        screen.choose(screen.model, FP32)
+        screen.choose(screen.model, FIRST)
         screen.choose(screen.mode, "ToF")
         repeat(2) { screen.tapOpen() }
         assertEquals(2, screen.cameraScreens.size)
@@ -139,42 +140,42 @@ class StartActivityEdgeTest {
 
     @Test
     fun TD_20_after_turning_the_phone_the_choices_show_but_the_button_is_off() {
-        screen.choose(screen.model, FP16)
+        screen.choose(screen.model, LAST)
         screen.choose(screen.mode, "MiDaS")
         screen.recreate()
-        assertEquals(FP16, screen.model.text.toString())
+        assertEquals(LAST, screen.model.text.toString())
         assertEquals("MiDaS", screen.mode.text.toString())
         assertFalse("right would be: on", screen.open.isEnabled)
     }
 
     @Test
     fun TD_20_after_turning_the_phone_a_menu_offers_only_the_last_choice() {
-        screen.choose(screen.model, FP16)
+        screen.choose(screen.model, LAST)
         screen.recreate()
-        assertEquals("right would be: both", listOf(FP16), screen.options(screen.model))
+        assertEquals("right would be: all", listOf(LAST), screen.options(screen.model))
     }
 
     @Test
     fun choosing_again_after_turning_the_phone_turns_the_button_on() {
-        screen.choose(screen.model, FP16)
+        screen.choose(screen.model, LAST)
         screen.choose(screen.mode, "ToF")
         screen.recreate()
-        screen.choose(screen.model, FP16)
+        screen.choose(screen.model, LAST)
         screen.tapOpen()
         assertTrue(screen.open.isEnabled)
-        assertEquals(FP16 to "ToF", screen.lastChoice())
+        assertEquals(LAST to "ToF", screen.lastChoice())
     }
 
     @Test
     fun the_choices_are_still_there_after_the_camera_screen() {
-        screen.choose(screen.model, FP16)
+        screen.choose(screen.model, LAST)
         screen.choose(screen.mode, "ToF")
         screen.tapOpen()
         // The camera screen did not open here, so leave and return by hand
         onMain { instrumentation.callActivityOnPause(screen.activity); instrumentation.callActivityOnResume(screen.activity) }
         assertTrue(screen.open.isEnabled)
         screen.tapOpen()
-        assertEquals(FP16 to "ToF", screen.lastChoice())
+        assertEquals(LAST to "ToF", screen.lastChoice())
     }
 
     @Test
@@ -191,7 +192,7 @@ class StartActivityEdgeTest {
 
     @Test
     fun it_ignores_extras_that_it_does_not_know() {
-        val other = Intent(app, StartActivity::class.java).putExtra("MODEL_TYPE", FP16)
+        val other = Intent(app, StartActivity::class.java).putExtra("MODEL_TYPE", LAST)
         onMain { instrumentation.callActivityOnNewIntent(screen.activity, other) }
         assertEquals("", screen.model.text.toString())
     }

@@ -32,20 +32,19 @@ OUT = check.APP / "build/device-check"
 # The phones that the checks are made for: ro.product.model, and the same phone as a simulator profile.
 PHONES = {"Pixel 8": "pixel_8"}
 
-FP32, FP16 = "Yolo V11N FP32", "Yolo V11N FP16"
-MODELS = {FP32: "best_float32.tflite", FP16: "best_float16.tflite"}
+MODELS = {name: f"{name}.tflite" for name in ("yolov11n-640", "yolov11n-416", "yolov26n-640", "yolov26n-416")}
+MODEL = "yolov11n-640"  # for the checks that need any model
 MODE_3D, MODE_2D = "ToF", "MiDaS"  # "MiDaS" runs the 2D mode, see TD-4
 MODES = [MODE_3D, MODE_2D]
 # All that the checks read from the log. A phone also logs what its owner does, and that stays out of the file.
-LOG_TAGS = ["PipelineProfiler:D", "DrillEncoder:E", "AndroidRuntime:E", "ActivityManager:E", "libc:F"]
+LOG_TAGS = ["PipelineProfiler:D", "YoloDetector:I", "DrillEncoder:E", "AndroidRuntime:E", "ActivityManager:E", "libc:F"]
 START_CONTROLS = ["actvModel", "actvInference", "btnOpenCamera"]
 
 BY_EYE = """\
     1. ToF mode, one person at 1.5 to 3 m, phone moving slowly: the skeleton follows the body, and the console
        distances fit.
     2. One person at a measured 10 m: the third number of each joint is near 10, or all three are 0.00.
-    3. Both landscape positions: the skeleton still follows.
-    4. The 2D mode (menu choice "MiDaS"): the skeleton appears on the person."""
+    3. Both landscape positions, in ToF mode: the skeleton still follows."""
 
 
 class Failed(Exception):
@@ -223,12 +222,13 @@ class Device:
             wait_for(lambda: self.visible("consoleScrollView") == wanted, 5, problem)
 
     def check_model(self, model):
-        """The app keeps the model file mapped in memory, and the two models differ in size."""
-        size = (check.APP / "app/src/main/assets" / MODELS[model]).stat().st_size
-        maps = self.shell(f"run-as {APP_ID} cat /proc/$(pidof {APP_ID})/maps")
-        spans = [int(end, 16) - int(start, 16) for start, end in re.findall(r"^(\w+)-(\w+) .*base\.apk$", maps, re.M)]
-        if not any(size <= span < size + 2 * 16384 for span in spans):  # whole memory pages, 16 KB at most
-            raise Failed(f"{MODELS[model]} is not loaded")
+        """The detector logs which file it runs, and on what."""
+        found = re.findall(r"(\S+\.tflite) runs on the (\w+)", self.log(self.camera_since))
+        if not found or found[-1][0] != MODELS[model]:
+            raise Failed(f"{MODELS[model]} is not loaded, but {found[-1][0] if found else 'no model'}")
+        if found[-1][1] != "GPU" and not self.simulated:
+            raise Failed(f"{MODELS[model]} runs on the {found[-1][1]} instead of the GPU")
+        return " on the ".join(found[-1])
 
     def work_done(self):
         """CPU seconds of the threads that run the model."""
@@ -282,15 +282,15 @@ def start_screen(d):
 def camera_2d(model):
     def run(d):
         ips = d.camera(model, MODE_2D)
-        d.check_model(model)
+        loaded = d.check_model(model)
         d.check_console()
         wait_for(d.picture_varies, 10, "the camera picture is one flat color")
-        return f"camera picture, {MODELS[model]} loaded, IPS {ips}"
+        return f"camera picture, {loaded}, IPS {ips}"
     return run
 
 
 def touch_focus(d):
-    d.camera(FP32, MODE_2D)
+    d.camera(MODEL, MODE_2D)
     d.shell("input tap 540 1000")
     d.check_still_working()
     return "no error (the ring itself is not checked)"
@@ -299,7 +299,7 @@ def touch_focus(d):
 def turned(d):
     if not d.simulated:
         raise NotRun("turn the phone by hand, see below")
-    d.camera(FP32, MODE_2D)
+    d.camera(MODEL, MODE_2D)
 
     def upright():
         left, top, right, bottom = bounds(d.find("tvIps"))
@@ -316,7 +316,7 @@ def turned(d):
 
 
 def home_and_return(d):
-    d.camera(FP32, MODE_2D)
+    d.camera(MODEL, MODE_2D)
     d.shell("input keyevent HOME")
     wait_for(lambda: not d.in_front("MainActivity"), 10, "the app stayed in front")
     d.tap_icon()
@@ -326,13 +326,13 @@ def home_and_return(d):
 
 
 def profiler_report(d):
-    d.camera(FP32, MODE_2D)
+    d.camera(MODEL, MODE_2D)
     header = wait_for(lambda: profile_summary.HEADER.search(d.log(d.camera_since)), 90, "no report in the log")
     return f"report after {header[1]} frames, IPS {header[3]}"
 
 
 def back_button(d):
-    d.camera(FP32, MODE_2D)
+    d.camera(MODEL, MODE_2D)
     d.tap("btnBack")
     wait_for(lambda: d.in_front("StartActivity"), 10, "the start screen did not come back")
     d.open_camera = None
@@ -342,7 +342,7 @@ def back_button(d):
 def camera_3d(model):
     def run(d):
         if "com.google.ar.core" not in d.shell("pm list packages com.google.ar.core"):
-            if model != FP32:
+            if model != MODEL:
                 raise NotRun("needs a real phone")
             d.press_open(model, MODE_3D)
             wait_for(lambda: not d.in_front("StartActivity"), 15, "nothing happened")
@@ -350,9 +350,9 @@ def camera_3d(model):
             raise NotRun("needs a real phone. Here ARCore is missing, and the app asks to install it")
         ips = d.camera(model, MODE_3D)
         wait_for(lambda: not d.visible("loadingLayout"), 10, "the loading screen stayed")
-        d.check_model(model)
+        loaded = d.check_model(model)
         d.check_console()
-        return f"ARCore gives frames, {MODELS[model]} loaded, IPS {ips}"
+        return f"ARCore gives frames, {loaded}, IPS {ips}"
     return run
 
 
@@ -360,7 +360,7 @@ def person_depth(d):
     if d.simulated:
         raise NotRun("needs a real phone")
     print("         Now move the phone slowly from side to side, with the person in view.", flush=True)
-    d.camera(FP32, MODE_3D)
+    d.camera(MODEL, MODE_3D)
     # There is no depth until the phone has moved. After that 0 to 8% of the lookups fail, see docs/depth.md.
     reports, end = [], time.monotonic() + 40
     while time.monotonic() < end:
@@ -381,10 +381,10 @@ def camera_permission(d):
     d.shell(f"pm revoke {APP_ID} {permission}")
     d.shell(f"pm clear-permission-flags {APP_ID} {permission} user-set user-fixed")
     try:
-        d.press_open(FP32, MODE_2D)
+        d.press_open(MODEL, MODE_2D)
         d.tap("permission_deny_button")
         wait_for(lambda: d.in_front("StartActivity"), 10, "after \"Don't allow\" the start screen did not come back")
-        d.press_open(FP32, MODE_2D)
+        d.press_open(MODEL, MODE_2D)
         d.tap("permission_allow_foreground_only_button")
         wait_for(d.ips, 40, "after \"While using the app\" the camera did not start")
     finally:
@@ -396,17 +396,17 @@ def camera_permission(d):
 CHECKS = {
     "component tests": component_tests,
     "start screen": start_screen,
-    "2D, FP32 model": camera_2d(FP32),
+    f"2D, {MODEL}": camera_2d(MODEL),
     "touch to focus": touch_focus,
     "turned phone": turned,
     "home and return": home_and_return,
     "profiler report": profiler_report,
     "back button": back_button,
-    "2D, FP16 model": camera_2d(FP16),
+    **{f"2D, {model}": camera_2d(model) for model in MODELS if model != MODEL},
     "camera permission": camera_permission,
-    "3D, FP32 model": camera_3d(FP32),
+    f"3D, {MODEL}": camera_3d(MODEL),
     "3D, depth of a person": person_depth,
-    "3D, FP16 model": camera_3d(FP16),
+    **{f"3D, {model}": camera_3d(model) for model in MODELS if model != MODEL},
 }
 
 

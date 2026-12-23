@@ -36,7 +36,9 @@ background at 10 m read as 1.8 m, which happened until 2026-12-23.
 3. If that fails too, `get3DJointPosition` returns `null`. The joint then keeps the default `(0, 0, 0)`,
    not its last valid position ([TD-3](tech_debt.md)).
 
-In the 2026-05-17 captures 0 to 8% of the lookups failed once there was depth. Before that all of them fail.
+In the 2026-05-17 captures 0 to 8% of the lookups failed once there was depth. Before that all of them fail. A lookup
+that succeeds can still be far off, because the app does not look at ARCore's confidence for each pixel
+([TD-25](tech_debt.md)).
 
 ## The phone has to move
 

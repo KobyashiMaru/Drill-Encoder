@@ -6,13 +6,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** A model output that starts without detections. */
-private class ModelOutput {
-    val values = Array(56) { FloatArray(8400) }
+private class ModelOutput(candidates: Int = 8400) {
+    val values = Array(56) { FloatArray(candidates) }
 
     /** Writes one detection: a box from ([left], [top]), all keypoints at ([kx], [ky]). */
     fun add(
         anchor: Int, score: Float, left: Float = 0f, top: Float = 0f, size: Float = 30f,
-        kx: Float = 320f, ky: Float = 160f
+        kx: Float = 0.5f, ky: Float = 0.25f
     ) {
         values[0][anchor] = left + size / 2
         values[1][anchor] = top + size / 2
@@ -38,14 +38,14 @@ class PoseDecoderNormalTest {
     private val output = ModelOutput()
 
     @Test
-    fun `pixel keypoints are divided by the input size`() {
-        output.add(0, score = 0.9f, kx = 320f, ky = 160f)
-        assertEquals(0.5f, output.firstKeypoint().x, 1e-6f)
-        assertEquals(0.25f, output.firstKeypoint().y, 1e-6f)
+    fun `a model with a smaller input has fewer candidates`() {
+        val small = ModelOutput(candidates = 3552)
+        small.add(3551, score = 0.9f, kx = 0.4f)
+        assertEquals(listOf(0.4f), small.decodedX())
     }
 
     @Test
-    fun `normalized keypoints stay as they are`() {
+    fun `keypoints stay as they are`() {
         output.add(0, score = 0.9f, kx = 0.4f, ky = 0.7f)
         assertEquals(0.4f, output.firstKeypoint().x, 1e-6f)
         assertEquals(0.7f, output.firstKeypoint().y, 1e-6f)
@@ -69,8 +69,8 @@ class PoseDecoderNormalTest {
     fun `each keypoint keeps its own position`() {
         output.add(0, score = 0.9f)
         for (k in 0 until 17) {
-            output.values[5 + k * 3][0] = 32f * (k + 1)
-            output.values[6 + k * 3][0] = 16f * (k + 1)
+            output.values[5 + k * 3][0] = 0.05f * (k + 1)
+            output.values[6 + k * 3][0] = 0.025f * (k + 1)
         }
         output.decode().single().keypoints.forEachIndexed { k, keypoint ->
             assertEquals(0.05f * (k + 1), keypoint.x, 1e-6f)
@@ -120,13 +120,14 @@ class PoseDecoderNormalTest {
     fun `the result is the same as on main for random scenes`() {
         val random = Random(1)
         val reference = MainReference()
+        // Only keypoints inside the picture: main took 0, 1 and everything beyond for pixels (TD-17)
         repeat(60) { scene ->
             val output = ModelOutput()
             repeat(random.nextInt(40)) {
                 output.add(
                     random.nextInt(8400), score = random.nextFloat(), left = random.nextFloat() * 120,
                     top = random.nextFloat() * 60, size = 20 + random.nextFloat() * 60,
-                    kx = random.nextFloat() * if (scene % 2 == 0) 640f else 1f, ky = random.nextFloat() * 640
+                    kx = 0.001f + random.nextFloat() * 0.998f, ky = 0.001f + random.nextFloat() * 0.998f
                 )
             }
             assertEquals("scene $scene", reference.processOutput(output.values), output.decode())
@@ -212,8 +213,8 @@ class PoseDecoderEdgeTest {
     }
 
     @Test
-    fun `pixel keypoints outside the image stay outside`() {
-        output.add(0, score = 0.9f, kx = -32f, ky = 672f)
+    fun `keypoints outside the image stay outside`() {
+        output.add(0, score = 0.9f, kx = -0.05f, ky = 1.05f)
         assertEquals(-0.05f, output.firstKeypoint().x, 1e-6f)
         assertEquals(1.05f, output.firstKeypoint().y, 1e-6f)
     }
@@ -224,11 +225,10 @@ class PoseDecoderEdgeTest {
         assertEquals(1, output.decode().size)
     }
 
-    // This describes a known gap. Change it together with the fix.
-
     @Test
-    fun `TD-17 a normalized keypoint just outside the image jumps to the origin`() {
-        output.add(0, score = 0.9f, kx = 1.02f, ky = 0.5f)
-        assertEquals(1.02f / 640, output.firstKeypoint().x, 1e-6f)
+    fun `a keypoint on the right or bottom edge stays there`() {
+        output.add(0, score = 0.9f, kx = 1f, ky = 1f)
+        assertEquals(1f, output.firstKeypoint().x, 0f)
+        assertEquals(1f, output.firstKeypoint().y, 0f)
     }
 }

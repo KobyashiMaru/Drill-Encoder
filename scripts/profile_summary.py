@@ -16,28 +16,28 @@ from statistics import median
 LINE = re.compile(r"^(\d\d-\d\d \d\d:\d\d:\d\d\.\d+)\s+(\d+)\s+\d+ \w (\w+)\s*: (.*)")
 HEADER = re.compile(r"Pipeline Stats \((\d+) frames in ([\d.]+)s, GL_fps=[\d.]+, IPS=([\d.]+)")
 STAGE = re.compile(r"\s*(\w+)\s+\[[\w ]+\] avg=\s*(\d+)ms max=\s*(\d+)ms")
-DELEGATE = re.compile(r"Initialized using (\w+)|Falling back to (CPU)")
+HARDWARE = re.compile(r"(\S+ runs on the \w+)|(Initialized using \w+)|(Falling back to CPU)")  # the last two: before IPS plan v3
 COLD_SECONDS = 30
 PAUSE_SECONDS = 5
 
 
 def read_windows(path):
-    windows, delegate = [], {}
+    windows, hardware = [], {}
     with open(path, encoding="utf-8", errors="replace") as lines:
         for line in lines:
             match = LINE.match(line)
             if not match:
                 continue
             stamp, pid, tag, text = match.groups()
-            if tag == "YoloDetector" and (found := DELEGATE.search(text)):
-                delegate[pid] = found[1] or found[2]
+            if tag == "YoloDetector" and (found := HARDWARE.search(text)):
+                hardware[pid] = found[0]
             if tag != "PipelineProfiler":
                 continue
             if header := HEADER.search(text):
                 # Logcat has no year. A fixed leap year keeps 29 February valid.
                 end = datetime.strptime(f"2024-{stamp}", "%Y-%m-%d %H:%M:%S.%f").timestamp()
                 windows.append({"pid": pid, "clock": stamp[:14], "end": end, "seconds": float(header[2]),
-                                "ips": float(header[3]), "stages": {}, "delegate": delegate.get(pid)})
+                                "ips": float(header[3]), "stages": {}, "hardware": hardware.get(pid)})
             elif windows and (stage := STAGE.match(text)):
                 windows[-1]["stages"][stage[1]] = (int(stage[2]), int(stage[3]))
     return windows
@@ -76,9 +76,9 @@ def report(path):
     for run in split_runs(windows):
         start = run[0]["end"]
         cold = [w for w in run if w["end"] - start <= COLD_SECONDS]
-        delegate = run[0]["delegate"] or "unknown (no YoloDetector line: start the capture before the app)"
+        hardware = run[0]["hardware"] or "unknown (no YoloDetector line: start the capture before the app)"
         print(f"### {mode(run[0])}, from {run[0]['clock']}, {run[-1]['end'] - start:.0f} s, {len(run)} windows")
-        print(f"\nDelegate: {delegate}\n")
+        print(f"\nModel: {hardware}\n")
         print("| Stage | Cold median ms | Median ms | Lowest | Highest | Peak frame |")
         print("| --- | --- | --- | --- | --- | --- |")
         for stage in dict.fromkeys(name for window in run for name in window["stages"]):

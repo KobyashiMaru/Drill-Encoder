@@ -19,7 +19,8 @@ This file is a map. Open the doc that the task needs.
   collection pauses show up as dropped frames.
 - **Each engine object belongs to one thread.** See the thread table in [docs/architecture.md](docs/architecture.md).
 - **A speed claim needs a measurement on a phone**, recorded in [docs/benchmarks.md](docs/benchmarks.md). The phone
-  throttles within 60 to 90 s, so compare cold runs only.
+  throttles within 60 to 90 s, so compare only cold runs that started at the same battery temperature. The numbers to
+  beat, ToF mode on a Pixel 8: 24 to 30 IPS from a cool start, about 17 after 10 minutes.
 - **Docs change in the same commit as the code they describe.**
 
 ## Working with the owner

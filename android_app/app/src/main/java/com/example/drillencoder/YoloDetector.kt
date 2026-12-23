@@ -2,115 +2,106 @@ package com.example.drillencoder
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.Log
+import java.nio.ByteBuffer
+import java.nio.MappedByteBuffer
 import org.tensorflow.lite.Interpreter
-import org.tensorflow.lite.nnapi.NnApiDelegate
-import org.tensorflow.lite.gpu.CompatibilityList
 import org.tensorflow.lite.gpu.GpuDelegate
-import org.tensorflow.lite.Delegate
-import android.os.Build
+import org.tensorflow.lite.gpu.GpuDelegateFactory
 import org.tensorflow.lite.support.common.FileUtil
-import org.tensorflow.lite.support.image.ImageProcessor
-import org.tensorflow.lite.support.image.TensorImage
-import org.tensorflow.lite.support.image.ops.ResizeOp
 
-class YoloDetector(context: Context, modelPath: String) {
-    private var interpreter: Interpreter
-    private val inputSize = PoseDecoder.INPUT_SIZE
+/**
+ * Finds people in a picture. It runs the model on the GPU, or on the CPU when the GPU cannot take it.
+ *
+ * Making one takes seconds when the phone sees the model for the first time, so do it off the main thread.
+ * It reuses its buffers and has no locks, so one instance belongs to one thread. Call [close] on that thread.
+ *
+ * @param useGpu false to compare with the CPU, which is slow but right
+ */
+class YoloDetector(context: Context, modelPath: String, useGpu: Boolean = true) : AutoCloseable {
+    private val interpreter: Interpreter
+    private var gpu: GpuDelegate? = null
+    private val output: Array<Array<FloatArray>>
+
+    /** Width and height of the picture that the model takes. */
+    val inputSize: Int
+
+    /** What runs the model: "GPU" or "CPU". */
+    val hardware: String
 
     init {
         val model = FileUtil.loadMappedFile(context, modelPath)
-        val options = Interpreter.Options()
-        var delegate: Delegate?
+        interpreter = (if (useGpu) onGpu(context, model, modelPath) else null)
+            ?: Interpreter(model, Interpreter.Options().setNumThreads(4))
+        hardware = if (gpu != null) "GPU" else "CPU"
+        Log.i(TAG, "$modelPath runs on the $hardware")
 
-        try {
-            // 1. Priority: Try NNAPI first (Best for NPU)
-            // Only try on newer Android versions where drivers are more stable (e.g., Android 10+)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                delegate = NnApiDelegate()
-                options.addDelegate(delegate)
-                android.util.Log.d("YoloDetector", "Initialized using NNAPI")
-            } else {
-                // On older phones, NNAPI is risky. Skip to GPU.
-                throw RuntimeException("NNAPI too old")
-            }
-        } catch (e: Exception) {
-            // NNAPI Failed. Clean up if partial init happened
-            android.util.Log.w("YoloDetector", "NNAPI initialization failed: ${e.message}. Falling back to GPU.")
-            // delegate = null // Removed redundant assignment
-            options.setUseNNAPI(false) // clear flag if any
-
-            // 2. Fallback: Try GPU Delegate (Very stable, good speed)
-            try {
-                val compatList = CompatibilityList()
-                if (compatList.isDelegateSupportedOnThisDevice) {
-                    delegate = GpuDelegate(compatList.bestOptionsForThisDevice)
-                    options.addDelegate(delegate)
-                    android.util.Log.d("YoloDetector", "Initialized using GPU")
-                } else {
-                    // 3. Fallback: CPU (Universal, slow but safe)
-                    // Default options use CPU with XNNPACK (automatically enabled)
-                    android.util.Log.d("YoloDetector", "GPU not supported. Falling back to CPU")
-                    options.setNumThreads(4) // standard optimization
-                }
-            } catch (e: Exception) {
-                // GPU Failed. Fallback to CPU
-                android.util.Log.w("YoloDetector", "GPU initialization failed: ${e.message}. Falling back to CPU.")
-                options.setNumThreads(4)
-            }
+        val shape = interpreter.getOutputTensor(0).shape()
+        if (shape.size != 3 || shape[1] != PoseDecoder.VALUES) {
+            close()
+            throw IllegalArgumentException("Unexpected output shape: ${shape.contentToString()}")
         }
-
-        interpreter = Interpreter(model, options)
+        inputSize = interpreter.getInputTensor(0).shape()[1]
+        output = Array(1) { Array(shape[1]) { FloatArray(shape[2]) } }
     }
 
+    // Only for pictures that nobody prepared on another thread
+    private val preparer by lazy { ImagePreparer(inputSize) }
+    private val ownInput by lazy { preparer.newInput() }
+
+    /** The interpreter on the GPU, or null. The model can be refused as late as when the interpreter is built. */
+    private fun onGpu(context: Context, model: MappedByteBuffer, modelPath: String): Interpreter? {
+        var delegate: GpuDelegate? = null
+        return try {
+            // Android empties this folder when the app is updated, so an old program never meets a new model
+            val options = GpuDelegateFactory.Options()
+                .setPrecisionLossAllowed(true)
+                .setInferencePreference(GpuDelegateFactory.Options.INFERENCE_PREFERENCE_SUSTAINED_SPEED)
+                .setSerializationParams(context.codeCacheDir.path, "$modelPath-${model.capacity()}")
+            delegate = GpuDelegate(options)
+            Interpreter(model, Interpreter.Options().addDelegate(delegate)).also { gpu = delegate }
+        } catch (t: Throwable) { // also an UnsatisfiedLinkError, on a phone without the GPU library
+            Log.w(TAG, "The GPU cannot run $modelPath, so the CPU does: ${t.message}")
+            delegate?.close()
+            null
+        }
+    }
+
+    /** @param input a picture from an [ImagePreparer] of [inputSize] */
+    fun detect(input: ByteBuffer): List<Person> {
+        PipelineProfiler.begin(PipelineProfiler.Stage.YOLO_INFERENCE)
+        try {
+            input.rewind()
+            interpreter.run(input, output)
+        } finally {
+            PipelineProfiler.end(PipelineProfiler.Stage.YOLO_INFERENCE)
+        }
+        PipelineProfiler.begin(PipelineProfiler.Stage.YOLO_POSTPROCESS)
+        try {
+            return PoseDecoder.decode(output[0])
+        } finally {
+            PipelineProfiler.end(PipelineProfiler.Stage.YOLO_POSTPROCESS)
+        }
+    }
+
+    /** Prepares the picture and finds the people, one after the other on this thread. */
     fun detect(bitmap: Bitmap, rotation: Int): List<Person> {
         PipelineProfiler.begin(PipelineProfiler.Stage.YOLO_PREPROCESS)
-        val imageProcessor = ImageProcessor.Builder()
-            .add(ResizeOp(inputSize, inputSize, ResizeOp.ResizeMethod.BILINEAR))
-            .add(org.tensorflow.lite.support.image.ops.Rot90Op(-rotation / 90))
-            .add(org.tensorflow.lite.support.common.ops.NormalizeOp(0f, 255f))
-            .build()
-        var tensorImage = TensorImage(org.tensorflow.lite.DataType.FLOAT32)
-        tensorImage.load(bitmap)
-        tensorImage = imageProcessor.process(tensorImage)
-        PipelineProfiler.end(PipelineProfiler.Stage.YOLO_PREPROCESS)
-
-        val outputTensor = interpreter.getOutputTensor(0)
-        val outputShape = outputTensor.shape()
-        // android.util.Log.d("YoloDetector", "Output shape: ${outputShape.contentToString()}")
-
-        // Handle different shapes
-        val output = if (outputShape[1] == 56 && outputShape[2] == 8400) {
-             val out = Array(1) { Array(56) { FloatArray(8400) } }
-             PipelineProfiler.begin(PipelineProfiler.Stage.YOLO_INFERENCE)
-             interpreter.run(tensorImage.buffer, out)
-             PipelineProfiler.end(PipelineProfiler.Stage.YOLO_INFERENCE)
-             out[0]
-        } else if (outputShape[1] == 8400 && outputShape[2] == 56) {
-            // Transposed shape [1, 8400, 56]
-            val out = Array(1) { Array(8400) { FloatArray(56) } }
-            PipelineProfiler.begin(PipelineProfiler.Stage.YOLO_INFERENCE)
-            interpreter.run(tensorImage.buffer, out)
-            PipelineProfiler.end(PipelineProfiler.Stage.YOLO_INFERENCE)
-            // Transpose to [56][8400] for easier processing
-            val transposed = Array(56) { FloatArray(8400) }
-            for (i in 0 until 8400) {
-                for (j in 0 until 56) {
-                    transposed[j][i] = out[0][i][j]
-                }
-            }
-            transposed
-        } else {
-            throw RuntimeException("Unexpected output shape: ${outputShape.contentToString()}")
+        try {
+            preparer.prepare(bitmap, rotation, ownInput)
+        } finally {
+            PipelineProfiler.end(PipelineProfiler.Stage.YOLO_PREPROCESS)
         }
+        return detect(ownInput)
+    }
 
-        // Debug raw values for the first few anchors
-        // for (i in 0 until 5) {
-        //      android.util.Log.d("YoloDetector", "Anchor $i: Box[${output[0][i]}, ${output[1][i]}, ${output[2][i]}, ${output[3][i]}] Score[${output[4][i]}] Kpt0[${output[5][i]}, ${output[6][i]}, ${output[7][i]}]")
-        // }
+    override fun close() {
+        interpreter.close()
+        gpu?.close()
+        gpu = null
+    }
 
-        PipelineProfiler.begin(PipelineProfiler.Stage.YOLO_POSTPROCESS)
-        val result = PoseDecoder.decode(output)
-        PipelineProfiler.end(PipelineProfiler.Stage.YOLO_POSTPROCESS)
-        return result
+    private companion object {
+        const val TAG = "YoloDetector"
     }
 }

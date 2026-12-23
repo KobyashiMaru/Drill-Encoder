@@ -15,19 +15,23 @@ else.
 
 ## Data flow and threads
 
-In ToF mode two threads work at the same time. While inference is busy, the GL thread skips new frames,
-so inferences per second (IPS) is about 1 / inference time.
+In ToF mode three threads work at the same time, each on another picture. So the number of inferences per second (IPS)
+is about 1 / the slowest of the three, and never more than the 30 pictures per second that ARCore gives.
 
 ```text
-GL thread, each frame                          processingExecutor, one job at a time
-  session.update, draw the camera image
+GL thread, each frame                prepareExecutor               processingExecutor
+  session.update, draw the image
   if a detection is ready:
-    acquire depth                                YoloDetector.detect
-    BodyMeasureEngine: 2D keypoint to 3D         rotate the keypoints back to the sensor image
-    keypoints to view coordinates                hand over through pendingDetection
-    post to OverlayView  -> main thread
-  if inference is idle:
-    camera image, YUV to RGB, submit  ------->
+    acquire depth
+    BodyMeasureEngine: 2D to 3D
+    keypoints to view coordinates
+    post to OverlayView -> main
+  if the picture is new and one of
+  the two PreparedFrames is free:
+    acquire the camera image  ---->  YUV to RGB
+                                     ImagePreparer.prepare  ---->  YoloDetector.detect
+                                                                   keypoints back to the sensor image
+  pendingDetection  <------------------------------------------    hand over, free the PreparedFrame
 ```
 
 In 2D mode the CameraX `cameraExecutor` runs every step in sequence, then posts to the main thread.
@@ -36,12 +40,14 @@ In 2D mode the CameraX `cameraExecutor` runs every step in sequence, then posts 
 | --- | --- |
 | `BodyMeasureEngine`, ARCore `Session` and `Frame` | GL thread |
 | `YoloDetector` | `processingExecutor` (ToF), `cameraExecutor` (2D) |
-| `YuvToRgbConverter` | GL thread (ToF), `cameraExecutor` (2D) |
+| `YuvToRgbConverter`, `bitmapBuffer`, `ImagePreparer` | `prepareExecutor` (ToF), `cameraExecutor` (2D) |
 | `OverlayView` and all other views, `IpsCounter` | main thread |
 
-`YoloDetector` and `BodyMeasureEngine` reuse buffers and have no locks. A second thread would corrupt
-them. `bitmapBuffer` is shared by the two ToF threads and is safe only because `isProcessing` keeps the
-GL thread from writing to it during inference.
+`YoloDetector`, `ImagePreparer` and `BodyMeasureEngine` reuse buffers and have no locks. A second thread would corrupt
+them. A `PreparedFrame` holds the input for the model and moves from thread to thread. `freeFrames` holds the ones that
+nobody uses, so only one thread has each of them. Two are enough: one that is prepared, one in the model.
+
+The model loads and closes on the thread that runs it. Until it is loaded, no picture is taken.
 
 ## Coordinate spaces
 
@@ -65,7 +71,8 @@ All in `android_app/app/src/main/java/com/example/drillencoder/`.
 | `StartActivity.kt` | Start screen: model and mode menus |
 | `MainActivity.kt` | Both camera pipelines, loading screen, console, turning the buttons |
 | `FrameLogic.kt` | Calculations of the frame loop: rotation, warmup zones, IPS counter. Pure |
-| `YoloDetector.kt` | Interpreter, delegate choice, preprocessing ([inference](inference.md)) |
+| `YoloDetector.kt` | Runs the model on the GPU or the CPU ([inference](inference.md)) |
+| `ImagePreparer.kt` | Camera picture to model input: turn, stretch, 0..1 |
 | `PoseDecoder.kt` | Model output to people: decoding and NMS. Pure |
 | `BodyMeasureEngine.kt` | Unprojection to 3D ([depth](depth.md)) |
 | `DepthSampler.kt` | Depth lookup: median and spiral search. Pure |
@@ -76,7 +83,7 @@ All in `android_app/app/src/main/java/com/example/drillencoder/`.
 | `ParticleView.kt` | Particle background of the start screen |
 | `PipelineProfiler.kt` | Stage timings in debug builds ([profiling](profiling.md)) |
 
-The engine files (`YoloDetector`, `BodyMeasureEngine`, `PipelineProfiler`) do not import UI classes, so
+The engine files (`YoloDetector`, `ImagePreparer`, `BodyMeasureEngine`, `PipelineProfiler`) do not import UI classes, so
 that later features can use them without a camera screen. The pure files import nothing from Android or
 ARCore, so that their tests run on the JVM. `scripts/check.py` enforces both.
 

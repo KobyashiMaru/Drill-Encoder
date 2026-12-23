@@ -3,8 +3,8 @@
 
     python3 scripts/make_test_models.py        needs: pip install flatbuffers
 
-They take the same image as the real models, [1, 640, 640, 3], and copy its first 470400 color values
-to the output without a change. So a test can write a person into the pixels of an image and knows what
+They take the same image as the real models, [1, 640, 640, 3] or [1, 416, 416, 3], and copy its first color
+values to the output without a change. So a test can write a person into the pixels of an image and knows what
 the detector must find. The files are committed. Run this only to change them.
 """
 
@@ -14,9 +14,9 @@ from pathlib import Path
 import flatbuffers
 
 OUT = Path(__file__).resolve().parent.parent / "android_app/app/src/androidTest/assets"
-MODELS = {"copy_56x8400.tflite": [1, 56, 8400],  # as the real models
-          "copy_8400x56.tflite": [1, 8400, 56],  # the other layout that YoloDetector accepts
-          "copy_10x10.tflite": [1, 10, 10]}      # a model that does not fit
+MODELS = {"copy_56x8400.tflite": (640, [1, 56, 8400]),  # as the real models for 640
+          "copy_56x3552.tflite": (416, [1, 56, 3552]),  # as the real models for 416
+          "copy_10x10.tflite": (640, [1, 10, 10])}      # a model that does not fit
 FLOAT32, INT32 = 0, 2  # TensorType
 RESHAPE, SLICE = 22, 65  # BuiltinOperator
 
@@ -54,12 +54,12 @@ def data(b, values):
     return b.EndVector()
 
 
-def model(shape):
+def model(side, shape):
     b = flatbuffers.Builder(1024)
     size = shape[1] * shape[2]
     # name, shape, type, constant content
-    tensors = [("image", [1, 640, 640, 3], FLOAT32, None), ("flat_shape", [1], INT32, [640 * 640 * 3]),
-               ("flat", [640 * 640 * 3], FLOAT32, None), ("begin", [1], INT32, [0]), ("size", [1], INT32, [size]),
+    tensors = [("image", [1, side, side, 3], FLOAT32, None), ("flat_shape", [1], INT32, [side * side * 3]),
+               ("flat", [side * side * 3], FLOAT32, None), ("begin", [1], INT32, [0]), ("size", [1], INT32, [size]),
                ("part", [size], FLOAT32, None), ("out_shape", [3], INT32, shape), ("output", shape, FLOAT32, None)]
     operators = [(0, [0, 1], [2]), (1, [2, 3, 4], [5]), (0, [5, 6], [7])]  # opcode, inputs, outputs
 
@@ -90,6 +90,6 @@ def model(shape):
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, shape in MODELS.items():
-        (OUT / name).write_bytes(model(shape))
+    for name, (side, shape) in MODELS.items():
+        (OUT / name).write_bytes(model(side, shape))
         print(f"{name}: {(OUT / name).stat().st_size} bytes")
