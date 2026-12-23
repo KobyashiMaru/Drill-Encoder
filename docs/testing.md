@@ -102,6 +102,8 @@ A run on the simulator takes about 6 minutes.
 - **A busy Mac** can starve the simulator. The script says so when other apps on it freeze too.
 - **Other phones:** add the model to `PHONES` in the script.
 - **New functions:** add a check to `CHECKS` in the same commit.
+- **"3D, depth of a person"** needs three reports in which at least half of the joints have a depth. It fails at once when the
+  joints of one person are more than 2 m apart, because the app has to drop such depth ([depth](depth.md#which-depth-to-believe)).
 
 The simulator has no ARCore and its camera shows a made-up room without people. It proves that the app runs,
 not that a result is right. Its speed says nothing about a phone.

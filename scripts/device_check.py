@@ -36,6 +36,7 @@ MODELS = {name: f"{name}.tflite" for name in ("yolov11n-640", "yolov11n-416", "y
 MODEL = "yolov11n-640"  # for the checks that need any model
 MODE_3D, MODE_2D = "ToF", "MiDaS"  # "MiDaS" runs the 2D mode, see TD-4
 MODES = [MODE_3D, MODE_2D]
+MAX_SPREAD = 2.0  # meters: twice BodyDepth.MAX_REACH
 # All that the checks read from the log. A phone also logs what its owner does, and that stays out of the file.
 LOG_TAGS = ["PipelineProfiler:D", "YoloDetector:I", "DrillEncoder:E", "AndroidRuntime:E", "ActivityManager:E", "libc:F"]
 START_CONTROLS = ["actvModel", "actvInference", "btnOpenCamera"]
@@ -361,12 +362,16 @@ def person_depth(d):
         raise NotRun("needs a real phone")
     print("         Now move the phone slowly from side to side, with the person in view.", flush=True)
     d.camera(MODEL, MODE_3D)
-    # There is no depth until the phone has moved. After that 0 to 8% of the lookups fail, see docs/depth.md.
+    # There is no depth until the phone has moved. "kept" counts the joints whose depth fits the body, and "spread" is
+    # the largest distance between the joints of one person. See docs/depth.md.
     reports, end = [], time.monotonic() + 40
     while time.monotonic() < end:
-        reports = re.findall(r"Depth lookups: (.*fail=(\d+)%.*)", d.log(d.camera_since))
-        good = [report for report, failed in reports if int(failed) <= 20]
-        if good:
+        reports = re.findall(r"Depth lookups: (.*kept=(\d+)%  spread=([\d.]+)m)", d.log(d.camera_since))
+        apart = [report for report, _, spread in reports if float(spread) > MAX_SPREAD]
+        if apart:
+            raise Failed(f"the joints of one person are more than {MAX_SPREAD} m apart ({apart[0]})")
+        good = [report for report, kept, _ in reports if int(kept) >= 50]
+        if len(good) >= 3:
             return good[-1].strip()
         time.sleep(1)
     if not reports:
