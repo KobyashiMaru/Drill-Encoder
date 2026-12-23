@@ -58,7 +58,7 @@ A keypoint passes through these spaces. Most past bugs came from mixing two of t
 | Model input, upright | 0..1 | Output of `YoloDetector.detect` |
 | Sensor image (`IMAGE_NORMALIZED`) | 0..1 | After `Rotation.toCameraImage`. Input of `BodyMeasureEngine` |
 | Intrinsics image | pixels, usually 640×480 | Unprojection |
-| Depth image | pixels, usually 160×120 | Depth lookup |
+| Depth image | pixels, 160×90 on a Pixel 8. Shows only the middle 75% of the picture's height | Depth lookup |
 | View | 0..1 of the view | `OverlayView`, through `frame.transformCoordinates2d` |
 | Camera | meters | `x3d`, `y3d`, `z3d` |
 

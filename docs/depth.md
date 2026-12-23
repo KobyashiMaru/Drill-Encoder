@@ -38,7 +38,8 @@ background at 10 m read as 1.8 m, which happened until 2026-12-23.
 
 In the 2026-05-17 captures 0 to 8% of the lookups failed once there was depth. Before that all of them fail. A lookup
 that succeeds can still be far off, because the app does not look at ARCore's confidence for each pixel
-([TD-25](tech_debt.md)).
+([TD-25](tech_debt.md)). On a Pixel 8 the depth image is 160×90 and shows only the middle 75% of the camera
+picture's height, which the lookup does not take into account yet ([TD-26](tech_debt.md)).
 
 ## The phone has to move
 
@@ -51,8 +52,8 @@ fit it.
 Seen on a Pixel 8 on 2026-12-23: 100% of the lookups failed for the 60 s in which the phone stood still. When
 ARCore began to log `motion_stereo` errors, a sign that it was working on depth, that fell to 0 to 1% within
 2 s. In a run with the phone moving, the first good second came about 20 s after the start, long after the 4 s
-of the [startup](#startup). Not known: how long the depth stays good after the phone stands still again. See
-[TD-21](tech_debt.md).
+of the [startup](#startup). A phone that was moved and then held still in the hand kept good depth for the
+50 s that were recorded. Not known: how long it lasts on a stand. See [TD-21](tech_debt.md).
 
 ## Startup
 

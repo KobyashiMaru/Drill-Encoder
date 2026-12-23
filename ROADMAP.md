@@ -7,7 +7,8 @@
   ([plan](docs/plans/EXECUTION_PLAN_IPS_V3.md), [benchmarks](docs/benchmarks.md)).
 - **New on the start screen:** YOLO11n and YOLO26n, each with an input of 640 or 416.
 - **Below the goal:** the 2D mode, with 11 to 14 on a hot phone. It works in sequence and waits for its rebuild as Pure-Vision.
-- **Found on the way:** 3D distances can be far off ([TD-25](docs/tech_debt.md)). They matter for scoring.
+- **Next:** 3D distances can be far off ([TD-25](docs/tech_debt.md)), which matters for scoring. The cause is known, and the
+  [fix](docs/plans/EXECUTION_PLAN_DEPTH_TRUST.md) is being built.
 - **Open on a phone:** the [checks of the depth range](docs/plans/EXECUTION_PLAN_DEPTH_FIXES.md), and which of the four models is
   best for drills, which needs pictures with known joints.
 
