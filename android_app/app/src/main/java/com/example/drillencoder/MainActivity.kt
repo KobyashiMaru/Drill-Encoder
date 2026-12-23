@@ -492,21 +492,15 @@ class MainActivity : AppCompatActivity() {
                             depthImage.use { depth ->
                                 // 1. Calculate 3D for all detected persons
                                 PipelineProfiler.begin(PipelineProfiler.Stage.DEPTH_FUSE)
-                                detectionResults.forEach { person ->
-                                    person.keypoints.forEach { kpt ->
-                                        if (kpt.conf > 0.3f) {
-                                            // Pass IMAGE_NORMALIZED coordinates directly
-                                            val position3d = bodyMeasureEngine.get3DJointPosition(
-                                                frame, depth, kpt.x, kpt.y
-                                            ) { msg ->
-                                                if (kpt.conf > 0.3f) kpt.depthError = msg
-                                            }
-
-                                            if (position3d != null) {
-                                                kpt.x3d = position3d[0]
-                                                kpt.y3d = position3d[1]
-                                                kpt.z3d = position3d[2]
-                                            }
+                                if (detectionResults.isNotEmpty()) {
+                                    val confidenceImage = try {
+                                        frame.acquireRawDepthConfidenceImage()
+                                    } catch (e: Exception) {
+                                        null // like the depth image, it can be missing. Then no depth is trusted
+                                    }
+                                    confidenceImage.use { confidence ->
+                                        detectionResults.forEach { person ->
+                                            bodyMeasureEngine.measurePerson(frame, depth, confidence, person)
                                         }
                                     }
                                 }

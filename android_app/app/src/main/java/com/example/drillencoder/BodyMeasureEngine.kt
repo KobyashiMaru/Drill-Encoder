@@ -15,6 +15,58 @@ class BodyMeasureEngine {
     private val inPicture = FloatArray(2)
     private val inDepth = FloatArray(2)
 
+    // The depth pixel of the last joint
+    private var depthX = 0
+    private var depthY = 0
+
+    // Reused for each person, one place per joint
+    private val bodyDepth = BodyDepth()
+    private var positions = arrayOfNulls<FloatArray>(17)
+    private var depths = FloatArray(17)
+    private var ratings = IntArray(17)
+
+    /**
+     * Measures the joints of one person and sets their x3d, y3d and z3d. A joint keeps its zeros when it has no depth,
+     * when its depth does not fit the rest of the body, or when ARCore trusts too few joints, see [BodyDepth].
+     * @param confidenceImage ARCore's rating of [depthImage], from the same frame. Without it nothing is trusted
+     */
+    fun measurePerson(frame: Frame, depthImage: Image, confidenceImage: Image?, person: Person) {
+        val joints = person.keypoints
+        if (depths.size < joints.size) {
+            positions = arrayOfNulls(joints.size)
+            depths = FloatArray(joints.size)
+            ratings = IntArray(joints.size)
+        }
+        val rating = confidenceImage?.takeIf { it.width == depthImage.width && it.height == depthImage.height }?.planes?.get(0)
+        for (i in joints.indices) {
+            val joint = joints[i]
+            val position = if (joint.conf > MIN_JOINT_SCORE) {
+                get3DJointPosition(frame, depthImage, joint.x, joint.y) { joint.depthError = it }
+            } else null
+            positions[i] = position
+            depths[i] = position?.get(2) ?: 0f
+            ratings[i] = if (position == null || rating == null) 0 else depthSampler.getConfidence(
+                rating.buffer, rating.rowStride, depthImage.width, depthImage.height, depthX, depthY)
+        }
+
+        val bodyDistance = bodyDepth.distance(depths, ratings, joints.size)
+        var kept = 0
+        var nearest = Float.MAX_VALUE
+        var farthest = 0f
+        for (i in joints.indices) {
+            val position = positions[i] ?: continue
+            positions[i] = null
+            if (!bodyDepth.fits(position[2], bodyDistance)) continue
+            joints[i].x3d = position[0]
+            joints[i].y3d = position[1]
+            joints[i].z3d = position[2]
+            kept++
+            nearest = minOf(nearest, position[2])
+            farthest = maxOf(farthest, position[2])
+        }
+        PipelineProfiler.depthKept(kept, if (kept > 0) farthest - nearest else 0f)
+    }
+
     /**
      * Core method: Input IMAGE_NORMALIZED 2D points, return 3D points in camera coordinate system (meters)
      * Strategy 4: Integrated Normalized Workflow
@@ -54,6 +106,8 @@ class BodyMeasureEngine {
             val dH = depthImage.height
             val dU = (inDepth[0] * dW).toInt().coerceAtMost(dW - 1)
             val dV = (inDepth[1] * dH).toInt().coerceAtMost(dH - 1)
+            depthX = dU
+            depthY = dV
             
             // 3. Get Depth (Z) with Stability
             // Use 3x3 Median Filter to ignore noise (Strategy 4 Recommendation)
@@ -108,6 +162,9 @@ class BodyMeasureEngine {
     }
 
     companion object {
+        /** Joints that the model is less sure about are not measured. */
+        private const val MIN_JOINT_SCORE = 0.3f
+
         /**
          * Helper: Calculate Euclidean distance between two 3D points
          */

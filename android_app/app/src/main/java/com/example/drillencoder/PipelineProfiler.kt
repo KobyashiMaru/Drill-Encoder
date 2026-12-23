@@ -50,6 +50,8 @@ object PipelineProfiler {
     @Volatile private var depthMedianHits = 0
     @Volatile private var depthSpiralHits = 0
     @Volatile private var depthFails = 0
+    @Volatile private var depthKept = 0
+    @Volatile private var depthSpread = 0f
 
     private var frameCounter = 0
     private var windowStartMs = System.currentTimeMillis()
@@ -73,6 +75,13 @@ object PipelineProfiler {
     fun depthMedianHit() { if (ENABLED) depthMedianHits++ }
     fun depthSpiralHit() { if (ENABLED) depthSpiralHits++ }
     fun depthFail()      { if (ENABLED) depthFails++ }
+
+    /** For each person: how many joints got a distance in the end, and how far apart those are in meters. */
+    fun depthKept(joints: Int, spread: Float) {
+        if (!ENABLED) return
+        depthKept += joints
+        if (spread > depthSpread) depthSpread = spread
+    }
 
     fun frameComplete() {
         if (!ENABLED) return
@@ -136,7 +145,9 @@ object PipelineProfiler {
               .append(depthMedianHits * 100 / depthTotal).append("%  spiral=")
               .append(depthSpiralHits * 100 / depthTotal).append("%  fail=")
               .append(depthFails * 100 / depthTotal).append("%  (n=")
-              .append(depthTotal).append(")")
+              .append(depthTotal).append(")  kept=")
+              .append(depthKept * 100 / depthTotal).append("%  spread=")
+              .append(String.format("%.1f", depthSpread)).append("m")
         }
         sb.append("\n  NOTE: GL, prep and bgExec overlap; IPS bound by max(FRAME_TOTAL, YUV_TO_RGB + YOLO_PREPROCESS, INFERENCE_TOTAL)")
         Log.d(TAG, sb.toString())
@@ -157,6 +168,8 @@ object PipelineProfiler {
         depthMedianHits = 0
         depthSpiralHits = 0
         depthFails = 0
+        depthKept = 0
+        depthSpread = 0f
         frameCounter = 0
         windowStartMs = System.currentTimeMillis()
     }

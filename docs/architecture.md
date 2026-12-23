@@ -22,7 +22,7 @@ is about 1 / the slowest of the three, and never more than the 30 pictures per s
 GL thread, each frame                prepareExecutor               processingExecutor
   session.update, draw the image
   if a detection is ready:
-    acquire depth
+    acquire depth and its confidence
     BodyMeasureEngine: 2D to 3D
     keypoints to view coordinates
     post to OverlayView -> main
@@ -76,6 +76,7 @@ All in `android_app/app/src/main/java/com/example/drillencoder/`.
 | `PoseDecoder.kt` | Model output to people: decoding and NMS. Pure |
 | `BodyMeasureEngine.kt` | Unprojection to 3D ([depth](depth.md)) |
 | `DepthSampler.kt` | Depth lookup: median and spiral search. Pure |
+| `BodyDepth.kt` | Which depths of a person can be right ([depth](depth.md#which-depth-to-believe)). Pure |
 | `OverlayView.kt` | Draws the skeleton. Also declares `Person` and `Keypoint` ([rendering](rendering.md)) |
 | `YuvToRgbConverter.kt` | Camera YUV to RGB bitmap, with RenderScript |
 | `BackgroundRenderer.kt` | Draws the ARCore camera texture |

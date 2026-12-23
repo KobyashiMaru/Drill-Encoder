@@ -1,5 +1,6 @@
 package com.example.drillencoder
 
+import java.nio.ByteBuffer
 import java.nio.ShortBuffer
 import java.util.Arrays
 
@@ -85,6 +86,23 @@ class DepthSampler {
         }
         
         return -1f // Truly invalid
+    }
+
+    /**
+     * How much ARCore trusts the depth around a pixel, 0 to 255: the median of the 3x3 window in the confidence image,
+     * which has the size of the depth image. Pixels without depth have the rating 0 and count too.
+     * @param rowStride Bytes from one row to the next
+     */
+    fun getConfidence(buffer: ByteBuffer, rowStride: Int, width: Int, height: Int, cx: Int, cy: Int): Int {
+        var count = 0
+        for (y in maxOf(cy - 1, 0)..minOf(cy + 1, height - 1)) {
+            for (x in maxOf(cx - 1, 0)..minOf(cx + 1, width - 1)) {
+                depthWindowCache[count++] = buffer.get(y * rowStride + x).toInt() and 0xFF
+            }
+        }
+        if (count == 0) return 0
+        Arrays.sort(depthWindowCache, 0, count)
+        return if (count % 2 == 1) depthWindowCache[count / 2] else (depthWindowCache[count / 2 - 1] + depthWindowCache[count / 2]) / 2
     }
 
     companion object {

@@ -56,6 +56,8 @@ Add the result to [benchmarks](benchmarks.md).
 | `ACQUIRE_DEPTH` above 20 ms | The GL thread waits for the depth sensor | Acquire depth on another thread |
 | `YUV_TO_RGB` + `YOLO_PREPROCESS` above `INFERENCE_TOTAL` | Preparing the picture holds the model up | A faster conversion ([TD-12](tech_debt.md)) |
 | `FRAME_TOTAL` is more than 10 ms above the sum of its stages | Something without a stage, often the wait for vsync | Perfetto |
+| Depth `kept` far below 100% although `fail` is low | ARCore does not trust its depth: the phone started to move just now, moves fast, or stands still | Movement of the phone, [depth](depth.md#which-depth-to-believe) |
+| Depth `spread` above 2 m | Joints of one person got depth from somewhere else. `BodyDepth` should prevent it | A bug, not the scene |
 | Depth `spiral` above 30% | Reflective surface, motion blur, keypoints at the body's edge | Scene and distance |
 | Depth `fail` above 15% | No depth near the keypoint | Light, distance (0.5 to 3 m works best). Normal in the first seconds. [Search radius](depth.md) |
 

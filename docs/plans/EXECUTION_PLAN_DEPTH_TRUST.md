@@ -1,6 +1,7 @@
 # Trusted depth: execution plan v1
 
 > **Status (2026-12-23):** approved by the owner on 2026-12-23 ("Build the fix first"), with OQ-1 (a), 3 trusted joints.
+> S1 to S4 are done. **Open: S5, the check on a phone, and OQ-2 (§7).**
 > **Branch:** `IPS_improvement_dev` at `eed53c5`.
 > **Fixes:** TD-25 and TD-26 in [tech debt](../tech_debt.md).
 
@@ -86,7 +87,8 @@ S1, S2 with S3, and S4 are one commit each, with their docs. No new dependency, 
 
 **OQ-1. How strict?**
 
-- (a) **3 trusted joints.** About 29% of the joints have no distance, mostly in the first seconds and after fast movement.
+- (a) **3 trusted joints.** About 29% of the joints have no distance, mostly in the first seconds and after fast movement
+  (the last part was wrong, see §7).
 - (b) **2 trusted joints.** About 17% have none, but about twice as many large errors remain.
 
 *Recommendation: (a). For scoring a missing joint is easier to handle than a wrong one, as in the
@@ -107,3 +109,25 @@ S1, S2 with S3, and S4 are one commit each, with their docs. No new dependency, 
 - **How sure the numbers are.** One phone, one room, one evening, mostly a sitting person whose legs were hidden. The limits
   were chosen on the same recordings that they are judged by, so S5 has to confirm them. Fast athletic movement is not tested.
 - **TD-3 and TD-27.**
+
+## 7. Findings while building
+
+The real Kotlin code ran on the 393 pictures of §2 and gave the same result as the calculation behind §3 for all 6,681
+joints. Two things differ from the plan:
+
+- **0.6% of the joints are more than 1 m off, not 0.35%.** §3 counted only joints with a score above 0.5. The app measures
+  all above 0.3. The goal of 1% is still met.
+- **The rule drops more good depth than §4 says.** Of the 28% that lose their depth, 70% were within 0.5 m. It hits the
+  case that matters most for drills: a phone held still, where ARCore's ratings fall.
+
+| Joints with depth / more than 1 m off | All 393 | Phone and person move | Phone still, person still | Phone still, person moves |
+| --- | --- | --- | --- | --- |
+| Before | 100% / 3.5% | 100% / 1.3% | 100% / 0.7% | 100% / 0.3% |
+| **3 trusted joints (built)** | 72% / 0.6% | 89% / 0.7% | 79% / 0.2% | **43%** / 0% |
+| 2 trusted joints | 84% / 0.8% | 96% / 0.7% | 82% / 0.2% | **99%** / 0% |
+| 3, and the last distance of the body counts for 2 s more | 85% / 0.9% | 97% / 0.7% | 84% / 0.1% | 89% / 0% |
+
+**OQ-2. Stay with 3 trusted joints?** Two joints meet the goal as well, keep more depth, and are a change of one constant.
+But in the 35 worst depth images they let some joints through, and a quarter of those are more than 1 m off. The last column is
+one step of 20 s with a sitting person. *Recommendation: record S5 first and compare both on that new data, because all numbers here
+come from the recordings that the rule was made with.*

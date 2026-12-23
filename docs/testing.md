@@ -33,9 +33,10 @@ In `android_app/app/src/test/`. The gate runs them.
 | Component | Normal | Edge |
 | --- | --- | --- |
 | `PoseDecoder` | 11 | 14 |
-| `DepthSampler` | 11 | 10 |
-| `BodyMeasureEngine` | 11 | 11 |
-| `PipelineProfiler` | 9 | 10 |
+| `DepthSampler` | 14 | 14 |
+| `BodyDepth` | 8 | 9 |
+| `BodyMeasureEngine` | 20 | 20 |
+| `PipelineProfiler` | 10 | 10 |
 | `Rotation`: choice of rotation | 10 | 9 |
 | `Rotation`: keypoints back to the camera image | 10 | 10 |
 | `Warmup` | 10 | 12 |

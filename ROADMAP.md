@@ -7,8 +7,9 @@
   ([plan](docs/plans/EXECUTION_PLAN_IPS_V3.md), [benchmarks](docs/benchmarks.md)).
 - **New on the start screen:** YOLO11n and YOLO26n, each with an input of 640 or 416.
 - **Below the goal:** the 2D mode, with 11 to 14 on a hot phone. It works in sequence and waits for its rebuild as Pure-Vision.
-- **Next:** 3D distances can be far off ([TD-25](docs/tech_debt.md)), which matters for scoring. The cause is known, and the
-  [fix](docs/plans/EXECUTION_PLAN_DEPTH_TRUST.md) is being built.
+- **3D distances that were far off are fixed**, not checked on a phone yet. The app now drops depth that does not fit the body.
+  It drops too much while the phone is still ([TD-28](docs/tech_debt.md)): next are the phone check and the question how
+  strict the rule should be ([plan](docs/plans/EXECUTION_PLAN_DEPTH_TRUST.md)).
 - **Open on a phone:** the [checks of the depth range](docs/plans/EXECUTION_PLAN_DEPTH_FIXES.md), and which of the four models is
   best for drills, which needs pictures with known joints.
 
@@ -33,6 +34,7 @@ intrinsics (`70b98ee`), device rotation (`c9db00a`).
 | **CameraX 2D-only mode** | `MainActivity.kt` | ✅ Completed |
 | **Pinhole 3D unprojection** | `BodyMeasureEngine.get3DJointPosition` | ✅ Completed |
 | **3×3 median depth filter** | `DepthSampler.getSmoothedDepth` | ✅ Completed |
+| **Depth has to fit the body** | `BodyDepth` | ✅ Completed, phone check open |
 | **Spiral-search depth fallback** | `DepthSampler.getSpiralDepth` | ✅ Completed (7 px radius) |
 | **Robust 5-zone warmup detection** | `Warmup.isDone` | ✅ Completed |
 | **YUV → RGB conversion** | `YuvToRgbConverter.kt` | ✅ Completed (RenderScript; optimization pending) |

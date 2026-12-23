@@ -1,7 +1,7 @@
 # Depth and 3D positions
 
 `BodyMeasureEngine` turns a 2D keypoint and an ARCore depth image into a 3D position. `DepthSampler` finds
-the depth. Code: `BodyMeasureEngine.kt` and `DepthSampler.kt` in
+the depth, and `BodyDepth` decides whether it can be right. Code: the three files of these names in
 `android_app/app/src/main/java/com/example/drillencoder/`.
 
 ## Unprojection
@@ -43,8 +43,24 @@ background at 10 m read as 1.8 m, which happened until 2026-12-23.
    not its last valid position ([TD-3](tech_debt.md)).
 
 In the 2026-05-17 captures 0 to 8% of the lookups failed once there was depth. Before that all of them fail. A lookup
-that succeeds can still be far off, because the app does not look at ARCore's confidence for each pixel
-([TD-25](tech_debt.md)).
+that succeeds can still be meters off, so each depth also has to fit the body.
+
+## Which depth to believe
+
+ARCore rates each depth pixel from 0 to 255 and suggests to drop those below 128
+([Frame](https://developers.google.com/ar/reference/java/com/google/ar/core/Frame), checked 2026-12-23). Soon after the
+phone starts to move, and when it moves fast, nearly all ratings are 0, and the joints of one person were up to 10 m
+apart. A single low rating means little, though: many of those pixels are right. So `BodyMeasureEngine.measurePerson`
+judges the whole body:
+
+1. The rating of a joint is the median of the 3×3 window in the confidence image (`DepthSampler.getConfidence`).
+2. The body is at the median distance of the joints rated 128 or more. With fewer than 3 of them
+   (`MIN_TRUSTED_JOINTS`) nobody knows where the body is, and all its joints stay without depth.
+3. A joint more than 1 m (`MAX_REACH`) from the body has no depth. It hit the background or something in front.
+
+On recordings from a Pixel 8 (393 pictures, 2026-12-23) this cut the joints that are more than 1 m off from 3.5% to 0.6%.
+The price is high: 28% of the joints lost their depth, and 70% of those were within 0.5 m of the right one. It was worst
+while the phone was held still and the person moved, see [TD-28](tech_debt.md).
 
 ## The phone has to move
 

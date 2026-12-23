@@ -103,6 +103,18 @@ class PipelineProfilerNormalTest : ProfilerTest() {
     }
 
     @Test
+    fun `the report tells how many joints kept their depth and the largest spread in one person`() {
+        repeat(20) { PipelineProfiler.depthMedianHit() }
+        PipelineProfiler.depthKept(10, 0.4f)
+        PipelineProfiler.depthKept(5, 1.26f)
+        PipelineProfiler.depthKept(0, 0f)
+        assertTrue(report().contains("(n=20)  kept=75%  spread=1.3m"))
+        Log.messages.clear()
+        PipelineProfiler.depthFail()
+        assertTrue(report().contains("(n=1)  kept=0%  spread=0.0m"))
+    }
+
+    @Test
     fun `IPS counts the inferences, not the frames`() {
         repeat(15) { stage(Stage.INFERENCE_TOTAL, 2) }
         val header = report().lines().first()

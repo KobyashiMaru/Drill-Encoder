@@ -10,5 +10,6 @@ abstract class Image : AutoCloseable {
 
     abstract class Plane {
         abstract fun getBuffer(): ByteBuffer
+        abstract fun getRowStride(): Int
     }
 }

@@ -58,6 +58,7 @@ private class FakeDepth(private val w: Int = 160, private val h: Int = 120) : Im
     override fun getHeight() = h
     override fun getPlanes(): Array<Plane> = arrayOf(object : Plane() {
         override fun getBuffer() = bytes
+        override fun getRowStride() = w * 2
     })
     override fun close() = Unit
 }
@@ -244,5 +245,159 @@ class BodyMeasureEngineEdgeTest {
         assertEquals(5f, BodyMeasureEngine.calculateDistance(a, floatArrayOf(3f, 4f, 2f)), 1e-6f)
         assertEquals(0f, BodyMeasureEngine.calculateDistance(a, a), 0f)
         assertEquals(-1f, BodyMeasureEngine.calculateDistance(a, null), 0f)
+    }
+}
+
+/** ARCore's ratings for a [FakeDepth]. Each row ends with 3 unused bytes, as an image may have. */
+private class FakeConfidence(private val w: Int = 160, private val h: Int = 120) : Image() {
+    private val bytes: ByteBuffer = ByteBuffer.allocateDirect((w + 3) * h)
+
+    fun put(x: Int, y: Int, rating: Int) = apply { bytes.put(y * (w + 3) + x, rating.toByte()) }
+    fun fill(rating: Int) = apply { for (y in 0 until h) for (x in 0 until w) put(x, y, rating) }
+
+    override fun getWidth() = w
+    override fun getHeight() = h
+    override fun getPlanes(): Array<Plane> = arrayOf(object : Plane() {
+        override fun getBuffer() = bytes
+        override fun getRowStride() = w + 3
+    })
+    override fun close() = Unit
+}
+
+/** Joints side by side in the middle row, 16 depth pixels apart, so that each has its own depth and rating. */
+private class Scene(vararg metersAndRating: Pair<Float, Int>) {
+    val depth = FakeDepth()
+    val confidence = FakeConfidence()
+    val person = Person(metersAndRating.mapIndexed { i, (meters, rating) ->
+        val x = 8 + 16 * i
+        for (dy in -1..1) for (dx in -1..1) {
+            depth.put(x + dx, 60 + dy, Math.round(meters * 1000))
+            confidence.put(x + dx, 60 + dy, rating)
+        }
+        Keypoint((x + 0.5f) / 160, 0.5f, 0.9f)
+    })
+
+    fun measure(frame: Frame = FakeFrame(), engine: BodyMeasureEngine = BodyMeasureEngine(), confidence: Image? = this.confidence) =
+        apply { engine.measurePerson(frame, depth, confidence, person) }
+
+    val meters get() = person.keypoints.map { it.z3d }
+}
+
+private fun meters(vararg values: Float) = values.toList()
+
+class MeasurePersonNormalTest {
+
+    @Test
+    fun `trusted joints get their positions`() {
+        val scene = Scene(2f to 255, 2.1f to 255, 2.2f to 255).measure()
+        assertEquals(meters(2f, 2.1f, 2.2f), scene.meters)
+        for (joint in scene.person.keypoints) {
+            assertPosition(joint.x3d, joint.y3d, joint.z3d, measure(joint.x, joint.y, scene.depth))
+        }
+    }
+
+    @Test
+    fun `a joint with a low rating counts when it fits the body`() {
+        assertEquals(meters(2f, 2.1f, 2.2f, 2.5f), Scene(2f to 255, 2.1f to 255, 2.2f to 255, 2.5f to 0).measure().meters)
+    }
+
+    @Test
+    fun `a joint on the wall behind has no distance, even with a good rating`() {
+        assertEquals(meters(2f, 2.1f, 0f, 2.2f), Scene(2f to 255, 2.1f to 255, 5f to 255, 2.2f to 255).measure().meters)
+    }
+
+    @Test
+    fun `a person without trusted joints has no distance at all`() {
+        assertEquals(meters(0f, 0f, 0f, 0f), Scene(0.41f to 0, 1.43f to 12, 12.37f to 0, 2.33f to 90).measure().meters)
+    }
+
+    @Test
+    fun `a joint that is dropped keeps all three zeros`() {
+        val joint = Scene(2f to 255, 2.1f to 255, 2.2f to 255, 9f to 255).measure().person.keypoints[3]
+        assertPosition(0f, 0f, 0f, floatArrayOf(joint.x3d, joint.y3d, joint.z3d))
+    }
+
+    @Test
+    fun `depth and rating are read at the same cropped place`() {
+        // 0.2 of the picture's height is row 12 of 120 when the depth image shows the middle 75%
+        val depth = FakeDepth().fill(6000)
+        val confidence = FakeConfidence()
+        val joints = listOf(20, 60, 100).map { x ->
+            for (dy in -1..1) for (dx in -1..1) {
+                depth.put(x + dx, 12 + dy, 2000)
+                confidence.put(x + dx, 12 + dy, 200)
+            }
+            Keypoint((x + 0.5f) / 160, 0.2f, 0.9f)
+        }
+        BodyMeasureEngine().measurePerson(FakeFrame(shown = 0.75f), depth, confidence, Person(joints))
+        assertEquals(meters(2f, 2f, 2f), joints.map { it.z3d })
+    }
+
+    @Test
+    fun `each person is judged alone`() {
+        val engine = BodyMeasureEngine()
+        assertEquals(meters(2f, 2f, 2f, 0f), Scene(2f to 255, 2f to 255, 2f to 255, 6f to 255).measure(engine = engine).meters)
+        assertEquals(meters(6f, 6f, 6f, 0f), Scene(6f to 255, 6f to 255, 6f to 255, 2f to 255).measure(engine = engine).meters)
+        assertEquals(meters(0f, 0f), Scene(2f to 255, 2f to 255).measure(engine = engine).meters)
+    }
+}
+
+class MeasurePersonEdgeTest {
+
+    @Test
+    fun `without a confidence image nothing is trusted`() {
+        assertEquals(meters(0f, 0f, 0f), Scene(2f to 255, 2f to 255, 2f to 255).measure(confidence = null).meters)
+    }
+
+    @Test
+    fun `a confidence image of another size is not used`() {
+        val other = FakeConfidence(80, 60).fill(255)
+        assertEquals(meters(0f, 0f, 0f), Scene(2f to 255, 2f to 255, 2f to 255).measure(confidence = other).meters)
+    }
+
+    @Test
+    fun `a joint that the model is not sure about is not measured`() {
+        val scene = Scene(2f to 255, 2f to 255, 2f to 255)
+        val unsure = Keypoint(scene.person.keypoints[0].x, 0.5f, 0.3f)
+        BodyMeasureEngine().measurePerson(FakeFrame(), scene.depth, scene.confidence, Person(scene.person.keypoints + unsure))
+        assertEquals(0f, unsure.z3d, 0f)
+        BodyMeasureEngine().measurePerson(FakeFrame(), scene.depth, scene.confidence, Person(scene.person.keypoints.take(2) + unsure))
+        assertEquals(0f, unsure.z3d, 0f)
+    }
+
+    @Test
+    fun `a person without joints is safe`() {
+        BodyMeasureEngine().measurePerson(FakeFrame(), FakeDepth(), FakeConfidence(), Person(emptyList()))
+    }
+
+    @Test
+    fun `more joints than usual are measured`() {
+        val depth = FakeDepth().fill(2000)
+        val joints = List(40) { Keypoint(0.1f + it * 0.02f, 0.5f, 0.9f) }
+        BodyMeasureEngine().measurePerson(FakeFrame(), depth, FakeConfidence().fill(255), Person(joints))
+        assertTrue(joints.all { it.z3d == 2f })
+    }
+
+    @Test
+    fun `a failing camera leaves zeros and a message at the joint`() {
+        val scene = Scene(2f to 255, 2f to 255, 2f to 255).measure(frame = BrokenFrame())
+        assertEquals(meters(0f, 0f, 0f), scene.meters)
+        assertTrue(scene.person.keypoints.all { it.depthError == "Error in BodyMeasureEngine: session is paused" })
+    }
+
+    @Test
+    fun `depth from a person before does not stay`() {
+        val engine = BodyMeasureEngine()
+        Scene(2f to 255, 2f to 255, 2f to 255).measure(engine = engine)
+        assertEquals(meters(0f, 0f, 0f), Scene(0f to 255, 0f to 255, 0f to 255).measure(engine = engine).meters)
+    }
+
+    @Test
+    fun `joints outside the depth image have no distance and do not count as trusted`() {
+        val joints = listOf(0.05f, 0.5f, 0.55f, 0.95f).map { Keypoint(0.5f, it, 0.9f) }
+        val depth = FakeDepth().fill(2000)
+        val confidence = FakeConfidence().fill(255)
+        BodyMeasureEngine().measurePerson(FakeFrame(shown = 0.75f), depth, confidence, Person(joints))
+        assertEquals(meters(0f, 0f, 0f, 0f), joints.map { it.z3d })
     }
 }

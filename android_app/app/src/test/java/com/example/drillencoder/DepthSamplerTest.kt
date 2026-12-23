@@ -1,5 +1,6 @@
 package com.example.drillencoder
 
+import java.nio.ByteBuffer
 import java.nio.ShortBuffer
 import java.util.Random
 import kotlin.math.abs
@@ -210,5 +211,57 @@ class DepthSamplerEdgeTest {
         scene.smoothed(80, 60)
         scene.spiral(80, 60)
         assertEquals(5, scene.buffer.position())
+    }
+}
+
+class ConfidenceTest {
+    private val sampler = DepthSampler()
+
+    /** An image of 8x6 ratings, with [padding] unused bytes of 255 at the end of each row. */
+    private fun rate(x: Int, y: Int, padding: Int = 0, rating: (Int, Int) -> Int): Int {
+        val row = 8 + padding
+        val buffer = ByteBuffer.wrap(ByteArray(row * 6) { (if (it % row < 8) rating(it % row, it / row) else 255).toByte() })
+        return sampler.getConfidence(buffer, row, 8, 6, x, y)
+    }
+
+    @Test
+    fun `the rating is the middle of the nine pixels`() {
+        assertEquals(40, rate(3, 3) { x, y -> if (x in 2..4 && y in 2..4) (x - 2 + (y - 2) * 3) * 10 else 255 })
+    }
+
+    @Test
+    fun `ratings above 127 are not negative`() {
+        assertEquals(255, rate(3, 3) { _, _ -> 255 })
+        assertEquals(128, rate(3, 3) { _, _ -> 128 })
+    }
+
+    @Test
+    fun `pixels without depth pull the rating down`() {
+        assertEquals(0, rate(3, 3) { x, _ -> if (x == 3) 255 else 0 })
+    }
+
+    @Test
+    fun `unused bytes at the end of a row are skipped`() {
+        assertEquals(7, rate(3, 4, padding = 5) { x, y -> if (x in 2..4 && y in 3..5) 7 else 200 })
+        assertEquals(9, rate(7, 5, padding = 5) { _, _ -> 9 })
+    }
+
+    @Test
+    fun `at a corner only the pixels of the image count`() {
+        assertEquals(25, rate(0, 0) { x, y -> if (x < 2 && y < 2) (x + y * 2) * 10 + 10 else 255 })
+        assertEquals(50, rate(7, 5) { x, y -> if (x > 5 && y > 3) 50 else 255 })
+    }
+
+    @Test
+    fun `a pixel outside the image has no rating`() {
+        assertEquals(0, rate(20, 3) { _, _ -> 255 })
+        assertEquals(0, rate(3, -9) { _, _ -> 255 })
+    }
+
+    @Test
+    fun `a rating does not change the next depth lookup`() {
+        rate(3, 3) { _, _ -> 255 }
+        val depth = ShortBuffer.wrap(ShortArray(48) { if (it == 27) 2000 else 0 })
+        assertEquals(2f, sampler.getSmoothedDepth(depth, 8, 6, 3, 3), 1e-6f)
     }
 }
