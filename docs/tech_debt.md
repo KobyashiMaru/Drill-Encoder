@@ -22,6 +22,7 @@ used again.
 | TD-5 | A delegate that cannot take the model stops detection instead of falling back to the next one. | `Interpreter(model, options)` is outside the `try` in `YoloDetector`. |
 | TD-16 | Each visit to the camera screen leaks an interpreter, an ARCore session and two threads. | `MainActivity` has no `onDestroy`. |
 | TD-18 | The image converter throws when the image turns but keeps its pixel count, such as 640x480 to 480x640. No current camera setup does this. | `YuvToRgbConverter` compares only `pixelCount`. Seen on the simulator: "Cannot update allocation from bitmap, sizes mismatch". |
+| TD-20 | After turning the phone on the start screen, both choices still show, but "Open Camera" is off and each menu offers only the last choice. Choosing it again turns the button on. | Turning makes `StartActivity` anew. Android restores the texts, which filters the menus, and `StartActivity.validateSelection` runs only on a tap. Seen on the simulator. |
 | TD-14 | Depth errors other than "not ready yet" are invisible. | The `catch` around `acquireRawDepthImage16Bits` is empty. |
 
 ## Measurement
