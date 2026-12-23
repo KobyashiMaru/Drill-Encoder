@@ -6,7 +6,7 @@ what is true today, read the topic docs.
 | Plan | Status |
 | --- | --- |
 | [IPS optimization v2](IPS_optimization_plan_v2.md) | **Active, not started.** Waits for the owner's go on phase A. Results go to [benchmarks](../benchmarks.md), not to the `exec_docs` file that it names. |
-| [Unit and device tests](EXECUTION_PLAN_TESTS.md) | **Active**, approved 2026-12-23. The parts without a build change are done. |
+| [Unit and device tests](EXECUTION_PLAN_TESTS.md) | Code done 2026-12-23. **The run on a real Pixel 8 (S6) is open** |
 | [Depth range and search radius](EXECUTION_PLAN_DEPTH_FIXES.md) | Code done 2026-12-23. **Phone checks (§5) open** |
 | [Agent harness](EXECUTION_PLAN_HARNESS.md) | Done 2026-12-23, not checked on a phone |
 | [Profiling instrumentation](profiling_instrumentation_plan.md) | Done in `d2d43c5`. Its phone checks are not recorded. |

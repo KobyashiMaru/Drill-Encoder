@@ -19,7 +19,7 @@ This skill checks and reports. It does not commit, push or open the PR.
    links, but only a reader can tell that a description is no longer true.
 4. Look at what the branch adds since `main`. If a user can see or use it and no entry of `CHECKS` in
    `scripts/device_check.py` covers it, add one. Skip steps 4 and 5 for a change to docs only.
-5. Run the app on a simulated Pixel 8. This takes about 3 minutes, so run it in the background:
+5. Run the app on a simulated Pixel 8. This takes about 5 minutes, so run it in the background:
 
    ```bash
    python3 scripts/device_check.py

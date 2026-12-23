@@ -37,7 +37,7 @@ used again.
 
 | Id | Gap | Evidence |
 | --- | --- | --- |
-| TD-10 | Unused code: `ImageUtils.kt`, `get3DJointPositionWithProvidedDepth`, `calculateDistance`, `DisplayRotationHelper.getRotation`. | No callers. |
+| TD-10 | Unused code: `get3DJointPositionWithProvidedDepth`, `calculateDistance`, `DisplayRotationHelper.getRotation`. | No callers. |
 | TD-11 | `Person` and `Keypoint` are declared in the overlay's file, so the engine depends on a UI file for its types. | `OverlayView.kt` |
 | TD-12 | RenderScript is deprecated. | `YuvToRgbConverter.kt` |
 | TD-13 | The version on the start screen is typed by hand and can differ from `versionName`. | `activity_start.xml` |

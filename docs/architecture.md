@@ -75,7 +75,6 @@ All in `android_app/app/src/main/java/com/example/drillencoder/`.
 | `DisplayRotationHelper.kt` | Tells ARCore about view size and display rotation |
 | `ParticleView.kt` | Particle background of the start screen |
 | `PipelineProfiler.kt` | Stage timings in debug builds ([profiling](profiling.md)) |
-| `ImageUtils.kt` | Unused ([TD-10](tech_debt.md)) |
 
 The engine files (`YoloDetector`, `BodyMeasureEngine`, `PipelineProfiler`) do not import UI classes, so
 that later features can use them without a camera screen. The pure files import nothing from Android or

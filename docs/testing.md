@@ -52,7 +52,7 @@ In `android_app/app/src/test/`. The gate runs them.
 ### On a device
 
 In `android_app/app/src/androidTest/`, for components that need Android itself. The gate only compiles them. The
-[device check](#device-check) runs them first, as "component tests", in about 40 s. They do not open the camera.
+[device check](#device-check) runs them first, as "component tests", in about 1.5 minutes. They do not open the camera.
 
 | Component | Normal | Edge |
 | --- | --- | --- |
@@ -86,7 +86,7 @@ python3 scripts/device_check.py --phone    # a connected Pixel 8, compared with 
 
 It runs the [component tests](#on-a-device), then uses the app as a user does: menus, both models, console, focus, turning, home and return, back, camera
 permission, 3D. It fails on a crash, a freeze or an error in the log, and saves a screenshot for each check.
-A run on the simulator takes about 3 minutes.
+A run on the simulator takes about 5 minutes.
 
 - **Simulator:** it needs an Android Studio virtual device with the Pixel 8 profile. The script boots a copy that
   forgets everything afterwards, and shuts it down.

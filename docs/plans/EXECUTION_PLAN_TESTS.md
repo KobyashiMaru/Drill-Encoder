@@ -1,7 +1,7 @@
 # Unit and device tests: execution plan v1
 
-> **Status (2026-12-23):** approved by the owner on 2026-12-23. The parts that change neither the app nor its
-> build are done (§3). S1 to S6 are in progress.
+> **Status (2026-12-23):** approved by the owner on 2026-12-23. S1 to S5 are done. **S6, the run on a real Pixel 8,
+> is open** (§8).
 > **Branch:** `IPS_improvement_dev` at `635defa`.
 
 ## 1. Goal
@@ -62,3 +62,19 @@ was not measured. JUnit is already here.
   the 2D loop. The 3D loop needs the phone, so S1 counts as open until S6.
 - **The runner was not part of the prototype**, which used a small one of its own. If it does not fit, that one
   replaces it, without a download.
+
+## 8. Result
+
+2026-12-23, on the simulated Pixel 8:
+
+- 167 tests on the JVM and 132 on the device, at least 8 normal and 8 edge cases for each part in §3 and §4.
+- S1 gives the same results as `main` on random input. All 9 device checks that need no ARCore pass.
+- To test the tests, one line at a time was broken: 12 changes in `FrameLogic.kt` and 3 in each of the seven
+  components of S3 and S4. Every change made at least one test fail.
+- The runner fitted. It and what it needs are 0.4 MB of downloads.
+- New gaps found: TD-19 (the IPS label is rounded up) and TD-20 (turning the start screen).
+
+Open:
+
+- S6. Until then the 3D loop with the code moved in S1 has not run anywhere.
+- OQ-1. No test shows that a real model finds a person.
