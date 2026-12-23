@@ -3,6 +3,7 @@ package com.example.drillencoder
 import android.media.Image
 import com.google.ar.core.Camera
 import com.google.ar.core.CameraIntrinsics
+import com.google.ar.core.Coordinates2d
 import com.google.ar.core.Frame
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -13,11 +14,21 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A camera of 640x480 px with a focal length of 500 px and its center in the middle, unless told otherwise. */
+/**
+ * A camera of 640x480 px with a focal length of 500 px and its center in the middle, unless told otherwise.
+ * The depth image shows the middle [shown] of the picture's height. On a Pixel 8 that is 0.75.
+ */
 private class FakeFrame(
     val fx: Float = 500f, val fy: Float = 500f, val cx: Float = 320f, val cy: Float = 240f,
-    val width: Int = 640, val height: Int = 480
+    val width: Int = 640, val height: Int = 480, val shown: Float = 1f
 ) : Frame() {
+    override fun transformCoordinates2d(from: Coordinates2d, input: FloatArray, to: Coordinates2d, output: FloatArray) {
+        assertEquals(Coordinates2d.IMAGE_NORMALIZED, from)
+        assertEquals(Coordinates2d.TEXTURE_NORMALIZED, to)
+        output[0] = input[0]
+        output[1] = (input[1] - 0.5f) / shown + 0.5f
+    }
+
     override fun getCamera() = object : Camera() {
         override fun getImageIntrinsics() = object : CameraIntrinsics() {
             override fun getFocalLength() = floatArrayOf(fx, fy)
@@ -112,6 +123,21 @@ class BodyMeasureEngineNormalTest {
     }
 
     @Test
+    fun `depth is read at the joint when the depth image shows less than the picture`() {
+        // 0.2 of the picture's height is 0.1 of the depth image's height: row 9 of 90, not row 18
+        val depth = FakeDepth(160, 90).fill(5000)
+        for (y in 8..10) for (x in 79..81) depth.put(x, y, 2000)
+        assertPosition(0f, -0.576f, 2f, measure(0.5f, 0.2f, depth, FakeFrame(shown = 0.75f)))
+    }
+
+    @Test
+    fun `the middle of the picture is the middle of a smaller depth image`() {
+        val depth = FakeDepth(160, 90).fill(5000)
+        for (y in 44..46) for (x in 79..81) depth.put(x, y, 2000)
+        assertPosition(0f, 0f, 2f, measure(0.5f, 0.5f, depth, FakeFrame(shown = 0.75f)))
+    }
+
+    @Test
     fun `a gap at the joint is filled from nearby`() {
         assertPosition(0f, 0f, 3f, measure(0.5f, 0.5f, FakeDepth().put(85, 60, 3000)))
     }
@@ -156,11 +182,20 @@ class BodyMeasureEngineEdgeTest {
     }
 
     @Test
-    fun `a joint outside the image uses the depth at the edge`() {
-        val depth = FakeDepth().fill(5000)
-        for (y in 0 until 120) for (x in 157..159) depth.put(x, y, 2000)
-        // (672 - 320) px * 2 m / 500 px: the position itself is not limited
-        assertPosition(1.408f, 0f, 2f, measure(1.05f, 0.5f, depth))
+    fun `a joint that the depth image does not show has no depth`() {
+        val depth = FakeDepth(160, 90).fill(2000)
+        val frame = FakeFrame(shown = 0.75f)
+        assertNull(measure(0.5f, 0.12f, depth, frame))
+        assertNull(measure(0.5f, 0.88f, depth, frame))
+        assertPosition(0f, -0.72f, 2f, measure(0.5f, 0.125f, depth, frame))
+        assertPosition(0f, 0.72f, 2f, measure(0.5f, 0.875f, depth, frame))
+    }
+
+    @Test
+    fun `a joint outside the picture has no depth`() {
+        val depth = FakeDepth().fill(2000)
+        assertNull(measure(1.05f, 0.5f, depth))
+        assertNull(measure(0.5f, -0.05f, depth))
     }
 
     @Test
@@ -191,8 +226,8 @@ class BodyMeasureEngineEdgeTest {
 
     @Test
     fun `a joint that is not a number does not throw`() {
-        val position = measure(Float.NaN, 0.5f, FakeDepth().fill(2000))
-        assertTrue(position == null || position[0].isNaN())
+        assertNull(measure(Float.NaN, 0.5f, FakeDepth().fill(2000)))
+        assertNull(measure(0.5f, Float.NaN, FakeDepth().fill(2000)))
     }
 
     @Test

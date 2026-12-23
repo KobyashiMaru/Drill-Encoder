@@ -11,21 +11,10 @@ class BodyMeasureEngine {
 
     private val depthSampler = DepthSampler()
 
-    // Buffer for transformed depth coordinates
-    private val depthUvCoords = FloatArray(2)
+    // Reused for each joint: its place in the camera image and in the depth image, both 0..1
+    private val inPicture = FloatArray(2)
+    private val inDepth = FloatArray(2)
 
-    // Buffer for input YOLO coordinates
-    private val yoloCoords = FloatArray(2)
-
-    /**
-     * Core method: Input YOLO 2D points, return 3D points in camera coordinate system (meters)
-     * @param frame       ARCore current frame
-     * @param yoloX       YOLO detected X (pixels)
-     * @param yoloY       YOLO detected Y (pixels)
-     * @param inputWidth  Width of input source for YOLO (e.g., screen width or RGB image width)
-     * @param inputHeight Height of input source for YOLO
-     * @return FloatArray {x, y, z} Unit: meters. Returns null if measurement fails.
-     */
     /**
      * Core method: Input IMAGE_NORMALIZED 2D points, return 3D points in camera coordinate system (meters)
      * Strategy 4: Integrated Normalized Workflow
@@ -33,7 +22,8 @@ class BodyMeasureEngine {
      * @param depthImage  The acquired depth image
      * @param normX       Normalized X (0.0 - 1.0) relative to Camera Image
      * @param normY       Normalized Y (0.0 - 1.0) relative to Camera Image
-     * @return FloatArray {x, y, z} Unit: meters. Returns null if measurement fails.
+     * @return FloatArray {x, y, z} Unit: meters. Returns null if measurement fails, or if the depth image does not
+     *         show this point. It shows less than the camera image: on a Pixel 8 the middle 75% of its height.
      */
     fun get3DJointPosition(
         frame: Frame, 
@@ -52,13 +42,18 @@ class BodyMeasureEngine {
             val v_i = normY * dim[1]
 
             // 2. Scale for Depth Sampling
-            // We need the 'pixel' coordinates relative to the Depth Image resolution (e.g. 160x120)
+            // The depth image is a cut-out of the camera image, in the shape of the GPU texture. ARCore knows which.
+            inPicture[0] = normX
+            inPicture[1] = normY
+            frame.transformCoordinates2d(Coordinates2d.IMAGE_NORMALIZED, inPicture, Coordinates2d.TEXTURE_NORMALIZED, inDepth)
+            if (!(inDepth[0] in 0f..1f && inDepth[1] in 0f..1f)) {
+                PipelineProfiler.depthFail()
+                return null
+            }
             val dW = depthImage.width
             val dH = depthImage.height
-            
-            // Clamp to safe bounds to avoid crashes at edges
-            val dU = (normX * dW).toInt().coerceIn(0, dW - 1)
-            val dV = (normY * dH).toInt().coerceIn(0, dH - 1)
+            val dU = (inDepth[0] * dW).toInt().coerceAtMost(dW - 1)
+            val dV = (inDepth[1] * dH).toInt().coerceAtMost(dH - 1)
             
             // 3. Get Depth (Z) with Stability
             // Use 3x3 Median Filter to ignore noise (Strategy 4 Recommendation)

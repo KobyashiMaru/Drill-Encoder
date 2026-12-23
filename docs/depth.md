@@ -12,8 +12,14 @@ X = (u - cx) * Z / fx      Y = (v - cy) * Z / fy      Z = depth in meters
 
 `cx, cy, fx, fy` come from `frame.camera.imageIntrinsics`, read again for each frame. `(u, v)` are pixels
 of the **intrinsics image** (its own `imageDimensions`, not the screen and not the 640×640 model input).
-The depth image is smaller, so the same normalized keypoint is scaled a second time for the depth lookup.
-Commits `70b98ee` and `c9db00a` fixed errors in this scaling.
+
+The depth image shows less than the camera image. On a Pixel 8 the camera image is 640×480 and the depth image
+160×90, which is the middle 75% of the height. So the lookup asks ARCore for the place, with
+`transformCoordinates2d` from `IMAGE_NORMALIZED` to `TEXTURE_NORMALIZED`, as Google's
+[depth guide](https://developers.google.com/ar/develop/java/depth/developer-guide) does. A joint outside the depth
+image has no depth. With the phone in landscape that can be the head or the feet, so leave some space above
+and below the person. Before 2026-12-23 the app scaled the point directly and read up to 19 cm beside the joint at
+2 m ([plan](plans/EXECUTION_PLAN_DEPTH_TRUST.md)).
 
 ## The depth image
 
@@ -38,8 +44,7 @@ background at 10 m read as 1.8 m, which happened until 2026-12-23.
 
 In the 2026-05-17 captures 0 to 8% of the lookups failed once there was depth. Before that all of them fail. A lookup
 that succeeds can still be far off, because the app does not look at ARCore's confidence for each pixel
-([TD-25](tech_debt.md)). On a Pixel 8 the depth image is 160×90 and shows only the middle 75% of the camera
-picture's height, which the lookup does not take into account yet ([TD-26](tech_debt.md)).
+([TD-25](tech_debt.md)).
 
 ## The phone has to move
 
