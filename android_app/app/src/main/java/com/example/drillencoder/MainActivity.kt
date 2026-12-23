@@ -125,12 +125,16 @@ class MainActivity : AppCompatActivity() {
                 .build()
                 .also {
                     it.setAnalyzer(cameraExecutor) { imageProxy ->
+                        PipelineProfiler.begin(PipelineProfiler.Stage.FRAME_TOTAL)
+                        try {
                         // Efficient YUV -> RGB Conversion
                         if (bitmapBuffer == null || bitmapBuffer?.width != imageProxy.width || bitmapBuffer?.height != imageProxy.height) {
                             bitmapBuffer = Bitmap.createBitmap(imageProxy.width, imageProxy.height, Bitmap.Config.ARGB_8888)
                         }
-                        
+
+                        PipelineProfiler.begin(PipelineProfiler.Stage.YUV_TO_RGB)
                         yuvConverter.yuvToRgb(imageProxy, bitmapBuffer!!)
+                        PipelineProfiler.end(PipelineProfiler.Stage.YUV_TO_RGB)
                         
                         // Adaptive: Use Current Device Rotation Logic
                         // If locked to Portrait, imageProxy.imageInfo.rotationDegrees is always 90 (Back Cam).
@@ -149,7 +153,10 @@ class MainActivity : AppCompatActivity() {
                         val bitmapToProcess = bitmapBuffer!!
                         
                         try {
+                            PipelineProfiler.begin(PipelineProfiler.Stage.INFERENCE_TOTAL)
                             val results = yoloDetector.detect(bitmapToProcess, rotationDegrees)
+                            PipelineProfiler.end(PipelineProfiler.Stage.INFERENCE_TOTAL)
+                            PipelineProfiler.begin(PipelineProfiler.Stage.OVERLAY_POST)
                             runOnUiThread {
                                 overlayView.setResults(results)
 
@@ -181,11 +188,16 @@ class MainActivity : AppCompatActivity() {
                                     }
                                 }
                             }
+                            PipelineProfiler.end(PipelineProfiler.Stage.OVERLAY_POST)
                         } catch (e: Exception) {
                             Log.e(TAG, "Error detecting", e)
                             runOnUiThread { logToConsole("Error detecting: ${e.message}") }
                         } finally {
                             imageProxy.close()
+                        }
+                        } finally {
+                            PipelineProfiler.end(PipelineProfiler.Stage.FRAME_TOTAL)
+                            PipelineProfiler.frameComplete()
                         }
                     }
                 }
@@ -410,9 +422,12 @@ class MainActivity : AppCompatActivity() {
 
                 displayRotationHelper?.updateSessionIfNeeded(session!!)
 
+                PipelineProfiler.begin(PipelineProfiler.Stage.FRAME_TOTAL)
                 try {
                     session?.setCameraTextureName(backgroundRenderer?.getTextureId() ?: -1)
+                    PipelineProfiler.begin(PipelineProfiler.Stage.SESSION_UPDATE)
                     val frame = session?.update()
+                    PipelineProfiler.end(PipelineProfiler.Stage.SESSION_UPDATE)
                     
                     if (!hasLoggedARCoreSuccess && frame != null) {
                         hasLoggedARCoreSuccess = true
@@ -436,11 +451,14 @@ class MainActivity : AppCompatActivity() {
 
                         // Acquire Depth Image ONCE for both Physics and Warmup
                         var depthImage: android.media.Image? = null
+                        PipelineProfiler.begin(PipelineProfiler.Stage.ACQUIRE_DEPTH)
                         try {
                             // Helper to safely acquire depth
                             depthImage = frame.acquireRawDepthImage16Bits()
                         } catch (e: Exception) {
                             // Depth not ready
+                        } finally {
+                            PipelineProfiler.end(PipelineProfiler.Stage.ACQUIRE_DEPTH)
                         }
 
                         // --- Path A: Physics (Strategy 4) ---
@@ -449,6 +467,7 @@ class MainActivity : AppCompatActivity() {
                         if (depthImage != null) {
                             depthImage.use { depth ->
                                 // 1. Calculate 3D for all detected persons
+                                PipelineProfiler.begin(PipelineProfiler.Stage.DEPTH_FUSE)
                                 detectionResults.forEach { person ->
                                     person.keypoints.forEach { kpt ->
                                         if (kpt.conf > 0.3f) {
@@ -458,7 +477,7 @@ class MainActivity : AppCompatActivity() {
                                             ) { msg ->
                                                 if (kpt.conf > 0.3f) kpt.depthError = msg
                                             }
-                                            
+
                                             if (position3d != null) {
                                                 kpt.x3d = position3d[0]
                                                 kpt.y3d = position3d[1]
@@ -467,6 +486,7 @@ class MainActivity : AppCompatActivity() {
                                         }
                                     }
                                 }
+                                PipelineProfiler.end(PipelineProfiler.Stage.DEPTH_FUSE)
 
                                 // 2. Global Depth Check for Sensor Warmup (Optimized Reuse)
                                 if (!isSensorWarmedUp) {
@@ -487,6 +507,7 @@ class MainActivity : AppCompatActivity() {
 
                         // --- Path B: UI Visualization ---
                         // Transform to View Coordinates for Overlay
+                        PipelineProfiler.begin(PipelineProfiler.Stage.COORD_TRANSFORM)
                         val transformedPersons = detectionResults.map { person ->
                             val newKeypoints = person.keypoints.map { kpt ->
                                 inputCoords[0] = kpt.x
@@ -515,14 +536,16 @@ class MainActivity : AppCompatActivity() {
                                 newKpt.z3d = kpt.z3d
                                 newKpt.depthError = kpt.depthError
                                 
-                                newKpt 
+                                newKpt
                             }
                             Person(newKeypoints)
                         }
+                        PipelineProfiler.end(PipelineProfiler.Stage.COORD_TRANSFORM)
 
+                        PipelineProfiler.begin(PipelineProfiler.Stage.OVERLAY_POST)
                         runOnUiThread {
                             overlayView.setResults(transformedPersons)
-                            
+
                             // IPS Counter Update (ToF Mode)
                             inferencesProcessed++
                             val currentTime = System.currentTimeMillis()
@@ -558,26 +581,32 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
                         }
+                        PipelineProfiler.end(PipelineProfiler.Stage.OVERLAY_POST)
                     }
 
                     if (frame != null && frame.timestamp != lastProcessedTimestamp && !isProcessing) {
                         isProcessing = true
                         lastProcessedTimestamp = frame.timestamp
-                        
+
                         try {
+                            PipelineProfiler.begin(PipelineProfiler.Stage.ACQUIRE_CAMERA)
                             val cameraImage = frame.acquireCameraImage()
+                            PipelineProfiler.end(PipelineProfiler.Stage.ACQUIRE_CAMERA)
                             try {
                                 if (bitmapBuffer == null || bitmapBuffer?.width != cameraImage.width || bitmapBuffer?.height != cameraImage.height) {
                                     bitmapBuffer = Bitmap.createBitmap(cameraImage.width, cameraImage.height, Bitmap.Config.ARGB_8888)
                                 }
                                 // Efficient YUV -> RGB
+                                PipelineProfiler.begin(PipelineProfiler.Stage.YUV_TO_RGB)
                                 yuvConverter.yuvToRgb(cameraImage, bitmapBuffer!!)
+                                PipelineProfiler.end(PipelineProfiler.Stage.YUV_TO_RGB)
                             } finally {
                                 cameraImage.close() // Close IMMEDIATELY on GL thread
                             }
 
                             processingExecutor.execute {
                                 val startTime = System.currentTimeMillis()
+                                PipelineProfiler.begin(PipelineProfiler.Stage.INFERENCE_TOTAL)
                                 try {
                                     // Strategy 2: Custom Rotation Engine
                                     val deviceRotation = currentDeviceRotation
@@ -592,8 +621,9 @@ class MainActivity : AppCompatActivity() {
                                     val bitmap = bitmapBuffer!!
                                     // Pass rotation to detector instead of creating rotated bitmap
                                     val persons = yoloDetector.detect(bitmap, rotationDegrees.toInt())
-                                    
+
                                     // Un-rotate keypoints to match Sensor Coordinates (Image Normalized)
+                                    PipelineProfiler.begin(PipelineProfiler.Stage.KEYPOINT_UNROTATE)
                                     val unrotatedPersons = persons.map { person ->
                                         val newKpts = person.keypoints.map { kpt ->
                                             // General Un-rotation Logic
@@ -654,7 +684,8 @@ class MainActivity : AppCompatActivity() {
                                         }
                                         Person(newKpts)
                                     }
-                                    
+                                    PipelineProfiler.end(PipelineProfiler.Stage.KEYPOINT_UNROTATE)
+
                                     // UI Counter-Rotation (Selective)
                                     runOnUiThread {
                                         val btnBack = findViewById<android.view.View>(R.id.btnBack)
@@ -679,6 +710,7 @@ class MainActivity : AppCompatActivity() {
                                     Log.e(TAG, "Error in background processing", t)
                                     runOnUiThread { logToConsole("Error ToF Processing: ${t.javaClass.simpleName} - ${t.message}") }
                                 } finally {
+                                    PipelineProfiler.end(PipelineProfiler.Stage.INFERENCE_TOTAL)
                                     // DIAGNOSTIC: Log total time
                                     val duration = System.currentTimeMillis() - startTime
                                     // Log.d(TAG, "Frame processing took ${duration}ms")
@@ -708,9 +740,12 @@ class MainActivity : AppCompatActivity() {
                     Log.e(TAG, "Exception on the OpenGL thread", t)
                     if (!hasLoggedARCoreSuccess) {
                         runOnUiThread {
-                             logToConsole("Exception on the OpenGL thread: ${t.message}") 
+                             logToConsole("Exception on the OpenGL thread: ${t.message}")
                         }
                     }
+                } finally {
+                    PipelineProfiler.end(PipelineProfiler.Stage.FRAME_TOTAL)
+                    PipelineProfiler.frameComplete()
                 }
             }
         })

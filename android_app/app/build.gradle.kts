@@ -34,6 +34,7 @@ android {
     }
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
     packaging {
         jniLibs {
@@ -62,4 +63,7 @@ dependencies {
 
     // ARCore
     implementation("com.google.ar:core:1.52.0")
+
+    // Profiling
+    implementation("androidx.tracing:tracing:1.2.0")
 }

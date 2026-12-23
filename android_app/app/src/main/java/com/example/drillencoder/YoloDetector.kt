@@ -67,6 +67,7 @@ class YoloDetector(context: Context, modelPath: String) {
     }
 
     fun detect(bitmap: Bitmap, rotation: Int): List<Person> {
+        PipelineProfiler.begin(PipelineProfiler.Stage.YOLO_PREPROCESS)
         val imageProcessor = ImageProcessor.Builder()
             .add(ResizeOp(inputSize, inputSize, ResizeOp.ResizeMethod.BILINEAR))
             .add(org.tensorflow.lite.support.image.ops.Rot90Op(-rotation / 90))
@@ -75,6 +76,7 @@ class YoloDetector(context: Context, modelPath: String) {
         var tensorImage = TensorImage(org.tensorflow.lite.DataType.FLOAT32)
         tensorImage.load(bitmap)
         tensorImage = imageProcessor.process(tensorImage)
+        PipelineProfiler.end(PipelineProfiler.Stage.YOLO_PREPROCESS)
 
         val outputTensor = interpreter.getOutputTensor(0)
         val outputShape = outputTensor.shape()
@@ -83,12 +85,16 @@ class YoloDetector(context: Context, modelPath: String) {
         // Handle different shapes
         val output = if (outputShape[1] == 56 && outputShape[2] == 8400) {
              val out = Array(1) { Array(56) { FloatArray(8400) } }
+             PipelineProfiler.begin(PipelineProfiler.Stage.YOLO_INFERENCE)
              interpreter.run(tensorImage.buffer, out)
+             PipelineProfiler.end(PipelineProfiler.Stage.YOLO_INFERENCE)
              out[0]
         } else if (outputShape[1] == 8400 && outputShape[2] == 56) {
             // Transposed shape [1, 8400, 56]
             val out = Array(1) { Array(8400) { FloatArray(56) } }
+            PipelineProfiler.begin(PipelineProfiler.Stage.YOLO_INFERENCE)
             interpreter.run(tensorImage.buffer, out)
+            PipelineProfiler.end(PipelineProfiler.Stage.YOLO_INFERENCE)
             // Transpose to [56][8400] for easier processing
             val transposed = Array(56) { FloatArray(8400) }
             for (i in 0 until 8400) {
@@ -106,7 +112,10 @@ class YoloDetector(context: Context, modelPath: String) {
         //      android.util.Log.d("YoloDetector", "Anchor $i: Box[${output[0][i]}, ${output[1][i]}, ${output[2][i]}, ${output[3][i]}] Score[${output[4][i]}] Kpt0[${output[5][i]}, ${output[6][i]}, ${output[7][i]}]")
         // }
 
-        return processOutput(output)
+        PipelineProfiler.begin(PipelineProfiler.Stage.YOLO_POSTPROCESS)
+        val result = processOutput(output)
+        PipelineProfiler.end(PipelineProfiler.Stage.YOLO_POSTPROCESS)
+        return result
     }
 
     private fun processOutput(output: Array<FloatArray>): List<Person> {

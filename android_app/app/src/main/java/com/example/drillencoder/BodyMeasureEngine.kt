@@ -65,14 +65,20 @@ class BodyMeasureEngine {
             
             // 3. Get Depth (Z) with Stability
             // Use 3x3 Median Filter to ignore noise (Strategy 4 Recommendation)
-            var z = getSmoothedDepth(depthImage, dU, dV) 
-            
-            // Strategy 1: Spiral Search Fallback
-            if (z <= 0) {
-                 z = getSpiralDepth(depthImage, dU, dV)
+            var z = getSmoothedDepth(depthImage, dU, dV)
+
+            if (z > 0) {
+                PipelineProfiler.depthMedianHit()
+            } else {
+                // Strategy 1: Spiral Search Fallback
+                z = getSpiralDepth(depthImage, dU, dV)
+                if (z > 0) {
+                    PipelineProfiler.depthSpiralHit()
+                }
             }
-            
+
             if (z <= 0) {
+                PipelineProfiler.depthFail()
                 // debugLog?.invoke("Invalid Depth: $z at ($dU, $dV)")
                 return null
             }
