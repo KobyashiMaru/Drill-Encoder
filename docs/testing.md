@@ -12,7 +12,7 @@ about a second and is enough for a change to docs only.
 | --- | --- | --- |
 | `docs` | Links, file names and `Class.member` names in the docs exist. The module map is complete. Every doc can be reached from `CLAUDE.md`. | That a description is true |
 | `contracts` | The [downstream contracts](architecture.md#downstream-contracts), the menu options, the model files and the import rules hold | Behavior |
-| `gradle` | The debug app builds, lint finds no new errors, unit tests pass | Anything that needs a camera, ARCore or a real model run |
+| `gradle` | The debug app and the component tests build, lint finds no new errors, unit tests pass | Anything that needs a camera, ARCore or a real model run |
 
 It ends with what did not run. Say the same in your report.
 
@@ -24,8 +24,11 @@ It ends with what did not run. Say the same in your report.
 
 ## Unit tests
 
-They are in `android_app/app/src/test/` and run on the JVM. Each component has a class for normal cases and
-one for edge cases, with at least 8 tests each.
+Each component has a class for normal cases and one for edge cases, with at least 8 tests each.
+
+### On the JVM
+
+In `android_app/app/src/test/`. The gate runs them.
 
 | Component | Normal | Edge |
 | --- | --- | --- |
@@ -38,8 +41,6 @@ one for edge cases, with at least 8 tests each.
 | `Warmup` | 10 | 12 |
 | `IpsCounter` | 9 | 10 |
 
-The other components need Android itself. Their tests are [planned](plans/EXECUTION_PLAN_TESTS.md).
-
 - **Same results as `main`:** `MainReference.kt` is a copy of the decoding, depth and frame loop calculations of `main` at `873e827`.
   Tests compare it with the current code on random input. If a change is meant to alter results, limit the
   comparison to what stays the same and say why.
@@ -47,6 +48,16 @@ The other components need Android itself. Their tests are [planned](plans/EXECUT
   throw there. ARCore's `Frame` and `Camera` can be subclassed. Trace sections do nothing on the JVM.
 - **Known gaps:** a test named after a tech debt id describes today's wrong behavior, so that a fix shows up.
   Change it in the commit with the fix.
+
+### On a device
+
+In `android_app/app/src/androidTest/`, for components that need Android itself. The gate only compiles them. The
+[device check](#device-check) runs them first, as "component tests", in about 40 s. They do not open the camera.
+They are being [added](plans/EXECUTION_PLAN_TESTS.md).
+
+- **Test names** have no spaces here. Android allows them only from API 30 on.
+
+`MainActivity` has no unit tests. The device check covers it as a whole.
 
 ## Device check
 
@@ -56,7 +67,7 @@ python3 scripts/device_check.py --window   # the same, visible
 python3 scripts/device_check.py --phone    # a connected Pixel 8, compared with the last simulator run
 ```
 
-It uses the app as a user does: menus, both models, console, focus, turning, home and return, back, camera
+It runs the [component tests](#on-a-device), then uses the app as a user does: menus, both models, console, focus, turning, home and return, back, camera
 permission, 3D. It fails on a crash, a freeze or an error in the log, and saves a screenshot for each check.
 A run on the simulator takes about 3 minutes.
 
@@ -65,8 +76,6 @@ A run on the simulator takes about 3 minutes.
 - **Phone:** it installs the app and resets its camera permission. Unlock the phone first.
 - **Other phones:** add the model to `PHONES` in the script.
 - **New functions:** add a check to `CHECKS` in the same commit.
-- **Not Espresso:** the particles on the start screen never stop, and Android's test tools wait for a still
-  screen. A test that opens `StartActivity` from inside hangs.
 
 The simulator has no ARCore and its camera shows a made-up room without people. It proves that the app runs,
 not that a result is right. Its speed says nothing about a phone.

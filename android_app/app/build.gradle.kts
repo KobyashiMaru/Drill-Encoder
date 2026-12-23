@@ -69,4 +69,8 @@ dependencies {
 
     // Unit tests on the JVM
     testImplementation("junit:junit:4.13.2")
+
+    // Component tests on a device, started by scripts/device_check.py. Not part of the app
+    androidTestImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 }

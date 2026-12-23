@@ -25,7 +25,8 @@ import check
 import profile_summary
 
 APP_ID = "com.example.drillencoder"
-APK = check.APP / "app/build/outputs/apk/debug/app-debug.apk"
+TEST_ID = f"{APP_ID}.test"
+APKS = [check.APP / f"app/build/outputs/apk/{name}" for name in ("debug/app-debug.apk", "androidTest/debug/app-debug-androidTest.apk")]
 OUT = check.APP / "build/device-check"
 # The phones that the checks are made for: ro.product.model, and the same phone as a simulator profile.
 PHONES = {"Pixel 8": "pixel_8"}
@@ -117,10 +118,13 @@ class Device:
                   for y in range(height // 4, height * 3 // 4, 40) for x in range(40, width - 40, 40)}
         return len(colors) > 50
 
-    def screenshot(self, name):
+    def folder(self):
         folder = OUT / ("simulator" if self.simulated else "phone")
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"{name}.png").write_bytes(self.run("exec-out", "screencap", "-p", text=False))
+        return folder
+
+    def screenshot(self, name):
+        (self.folder() / f"{name}.png").write_bytes(self.run("exec-out", "screencap", "-p", text=False))
 
     # --- the app
 
@@ -199,6 +203,20 @@ class Device:
 
 def bounds(node):
     return [int(n) for n in re.findall(r"\d+", node["bounds"])]
+
+
+def component_tests(d):
+    """The tests in app/src/androidTest. They run inside the app and do not open the camera."""
+    d.open_camera = None
+    output = d.shell(f"am instrument -w {TEST_ID}/androidx.test.runner.AndroidJUnitRunner", timeout=300)
+    (d.folder() / "component-tests.txt").write_text(output)
+    passed = re.search(r"^OK \((\d+) tests?\)", output, re.M)
+    if passed and passed[1] == "0":
+        raise NotRun("there are no component tests")
+    if passed:
+        return f"{passed[1]} tests of single components"
+    failed = [f"{owner}.{test}" for test, owner in re.findall(r"^\d+\) (\w+)\([\w.]*?(\w+)\)", output, re.M)]
+    raise Failed(f"{', '.join(failed) or 'the tests did not finish'}. See component-tests.txt")
 
 
 # --- the checks. Each one gives a short detail, or raises Failed or NotRun. When the app gets a new
@@ -335,6 +353,7 @@ def camera_permission(d):
 
 
 CHECKS = {
+    "component tests": component_tests,
     "start screen": start_screen,
     "2D, FP32 model": camera_2d(FP32),
     "touch to focus": touch_focus,
@@ -389,7 +408,7 @@ def run_checks(d):
 # --- devices
 
 def build(env):
-    result = subprocess.run(["./gradlew", "-q", "--console=plain", "assembleDebug"], cwd=check.APP, env=env,
+    result = subprocess.run(["./gradlew", "-q", "--console=plain", "assembleDebug", "assembleDebugAndroidTest"], cwd=check.APP, env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if result.returncode:
         sys.exit("The app does not build. Run python3 scripts/check.py gradle for the reason.")
@@ -494,13 +513,16 @@ def main():
     try:
         if not on_phone:
             building.result()
-        installed = device.run("install", "-r", "-g", APK, timeout=180)
-        if "Success" not in installed:
-            sys.exit(f"The app could not be installed: {installed.strip()}")
+        for apk in APKS:
+            installed = device.run("install", "-r", "-g", "-t", apk, timeout=180)
+            if "Success" not in installed:
+                sys.exit(f"{apk.name} could not be installed: {installed.strip()}")
         name = f"{device.shell('getprop ro.product.model')}, Android {device.shell('getprop ro.build.version.release')}"
         print(f"{'Phone' if on_phone else 'Simulated Pixel 8'}: {name}, app version {version()}")
         report = {"device": name, "version": version(), "checks": run_checks(device)}
     finally:
+        if on_phone:
+            device.run("uninstall", TEST_ID)
         if process:
             device.run("emu", "kill")
             try:

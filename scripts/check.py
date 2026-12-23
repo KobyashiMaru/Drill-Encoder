@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "android_app"
 MAIN = APP / "app/src/main"
 SRC = MAIN / "java/com/example/drillencoder"
-GRADLE_TASKS = ["assembleDebug", "lintDebug", "testDebugUnitTest"]
+GRADLE_TASKS = ["assembleDebug", "lintDebug", "testDebugUnitTest", "compileDebugAndroidTestKotlin"]
 GRADLE_LOG = APP / "build/check-gradle.log"
 MAP_LINES = 80
 
