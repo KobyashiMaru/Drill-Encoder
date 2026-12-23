@@ -40,8 +40,8 @@ To ensure optimal performance and functionality, particularly for the **ToF (Tim
 ### Hardware Dependencies
 *   **AR Capabilities**: Device **MUST** support **Google Play Services for AR (ARCore)**.
     *   *Check compatibility*: [ARCore Supported Devices](https://developers.google.com/ar/devices)
-*   **Sensors (Critical for ToF Mode)**: A hardware **Time-of-Flight (ToF)** sensor or **LiDAR** scanner is valid depth data.
-    *   The app uses `Config.DepthMode.RAW_DEPTH_ONLY`, which relies on hardware sensors to provide raw, unsmoothed depth maps. Devices without physical depth sensors may fail to initialize ToF mode or provide inaccurate 0-filled depth values.
+*   **Depth (ToF Mode)**: Device **MUST** support the **ARCore Depth API**. A hardware **Time-of-Flight (ToF)** sensor is optional.
+    *   Without such a sensor, as on the Pixel 8, ARCore works out depth from movement: move the phone slowly, or all depth values stay 0. See [depth](../docs/depth.md#the-phone-has-to-move).
 *   **Processor (SoC)**: High-performance chipset with NPU/GPU support.
     *   *Examples*: Qualcomm Snapdragon 865+, Google Tensor G2 or newer.
     *   *Workload*: Real-time inference of YOLO-Pose (640x640 resolution) + ARCore depth processing requires significant compute power.
@@ -50,7 +50,7 @@ To ensure optimal performance and functionality, particularly for the **ToF (Tim
 ### Supported Devices 
 *   **Google**: Pixel 4, Pixel 6 Pro, Pixel 7 Pro, Pixel 8 Pro (and newer).
 *   **Samsung**: Galaxy S20+/Ultra, S21+/Ultra, S22 Ultra, S23 Ultra, Note 10+/20 Ultra.
-*   **Other**: Devices explicitly listed as supporting the **ARCore Depth API** with hardware sensors.
+*   **Other**: Devices listed as supporting the **ARCore Depth API**.
 
 
 

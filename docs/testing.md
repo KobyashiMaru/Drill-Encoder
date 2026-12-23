@@ -90,7 +90,12 @@ A run on the simulator takes about 5 minutes.
 
 - **Simulator:** it needs an Android Studio virtual device with the Pixel 8 profile. The script boots a copy that
   forgets everything afterwards, and shuts it down.
-- **Phone:** it installs the app and resets its camera permission. Unlock the phone first.
+- **Phone:** it installs the app and resets its camera permission. Unlock the phone first, and hold it with a person
+  in view. In the 3D part move it slowly from side to side, because
+  [without movement there is no depth](depth.md#the-phone-has-to-move). The script keeps the screen on.
+- **Console:** the check opens and closes it but does not read it, because its text changes too often while a person
+  is in view. The errors that it shows are in the log too.
+- **A busy Mac** can starve the simulator. The script says so when other apps on it freeze too.
 - **Other phones:** add the model to `PHONES` in the script.
 - **New functions:** add a check to `CHECKS` in the same commit.
 
@@ -102,8 +107,8 @@ not that a result is right. Its speed says nothing about a phone.
 3D, depth, overlay position, warmup and speed. After a change to one of these, connect a
 [supported phone](../android_app/README.md), run `python3 scripts/device_check.py --phone`, and then look:
 
-1. ToF mode, one person at 1.5 to 3 m: the skeleton follows the body, and the console shows plausible
-   distances.
+1. ToF mode, one person at 1.5 to 3 m, phone moving slowly: the skeleton follows the body, and the console shows
+   plausible distances.
 2. One person at a measured 10 m: the third number of each joint is near 10, or all three are 0.00.
 3. Turn the phone to both landscape positions: the skeleton still follows.
 4. The 2D mode (menu choice "MiDaS"): the skeleton appears on the person.

@@ -1,7 +1,7 @@
 # Unit and device tests: execution plan v1
 
-> **Status (2026-12-23):** approved by the owner on 2026-12-23. S1 to S5 are done. **S6, the run on a real Pixel 8,
-> is open** (§8).
+> **Status (2026-12-23):** approved by the owner on 2026-12-23. All steps are done. **Three checks by eye on a
+> real Pixel 8 are open** (§8).
 > **Branch:** `IPS_improvement_dev` at `635defa`.
 
 ## 1. Goal
@@ -74,7 +74,19 @@ was not measured. JUnit is already here.
 - The runner fitted. It and what it needs are 0.4 MB of downloads.
 - New gaps found: TD-19 (the IPS label is rounded up) and TD-20 (turning the start screen).
 
+2026-12-23, on a real Pixel 8 with Android 16 (S6):
+
+- All 132 component tests pass, and 8 more checks agree with the simulator. The 3D mode runs with both models, so
+  the 3D loop with the code moved in S1 works.
+- "3D, depth of a person" failed in the full run, because the phone stood still and then
+  [has no depth](../depth.md#the-phone-has-to-move). It passed when run alone with the phone moving. The camera
+  then saw photos of people on a laptop, so this shows that lookups work, not that distances are right.
+- From the screenshots: in ToF mode the skeleton is on the person with the phone sideways. In 2D mode it is not,
+  upright (TD-8) or sideways (TD-24).
+- New gaps: TD-21 to TD-24. The 2D ones are in `main` too.
+
 Open:
 
-- S6. Until then the 3D loop with the code moved in S1 has not run anywhere.
-- OQ-1. No test shows that a real model finds a person.
+- By eye on a phone: whether the distances of a real person are right, the person at a measured 10 m, and the
+  second landscape position.
+- OQ-1. No test shows that a real model finds a person. On the phone it did, in both modes.

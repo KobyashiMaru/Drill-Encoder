@@ -15,6 +15,7 @@ import re
 import socket
 import subprocess
 import sys
+import threading
 import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
@@ -35,10 +36,13 @@ FP32, FP16 = "Yolo V11N FP32", "Yolo V11N FP16"
 MODELS = {FP32: "best_float32.tflite", FP16: "best_float16.tflite"}
 MODE_3D, MODE_2D = "ToF", "MiDaS"  # "MiDaS" runs the 2D mode, see TD-4
 MODES = [MODE_3D, MODE_2D]
+# All that the checks read from the log. A phone also logs what its owner does, and that stays out of the file.
+LOG_TAGS = ["PipelineProfiler:D", "DrillEncoder:E", "AndroidRuntime:E", "ActivityManager:E", "libc:F"]
 START_CONTROLS = ["actvModel", "actvInference", "btnOpenCamera"]
 
 BY_EYE = """\
-    1. ToF mode, one person at 1.5 to 3 m: the skeleton follows the body, and the console distances fit.
+    1. ToF mode, one person at 1.5 to 3 m, phone moving slowly: the skeleton follows the body, and the console
+       distances fit.
     2. One person at a measured 10 m: the third number of each joint is near 10, or all three are 0.00.
     3. Both landscape positions: the skeleton still follows.
     4. The 2D mode (menu choice "MiDaS"): the skeleton appears on the person."""
@@ -69,6 +73,29 @@ class Device:
         self.open_camera = None  # the (model, mode) that the camera screen runs, if it is open
         self.camera_since = None
         self.places = {}
+        self.stopped = threading.Event()
+        self.logcat = None
+
+    def __enter__(self):
+        """Collects the log from now on, because a phone keeps only the last seconds, and keeps the screen on."""
+        with open(self.folder() / "log.txt", "w") as file:
+            self.logcat = subprocess.Popen([self.adb, "-s", self.serial, "logcat", "-v", "threadtime", "-T", self.now(),
+                                            "-s", *LOG_TAGS], stdout=file, stderr=subprocess.DEVNULL)
+        if not self.simulated:
+            threading.Thread(target=self.stay_awake, daemon=True).start()
+        return self
+
+    def __exit__(self, *_):
+        self.stopped.set()
+        self.logcat.terminate()
+
+    def stay_awake(self):
+        # Key 0 does nothing, but counts as use of the phone. So its own settings can stay as they are.
+        while not self.stopped.wait(15):
+            self.shell("input keyevent 0")
+
+    def locked(self):
+        return "mDreamingLockscreen=true" in self.shell("dumpsys window | grep mDreamingLockscreen")
 
     def run(self, *args, timeout=60, text=True):
         result = subprocess.run([self.adb, "-s", self.serial, *args], capture_output=True, timeout=timeout)
@@ -132,7 +159,9 @@ class Device:
         return self.shell("date '+%m-%d %H:%M:%S.000'")
 
     def log(self, since):
-        return self.run("logcat", "-d", "-v", "threadtime", "-T", since)
+        time.sleep(0.3)  # the last lines are still on their way
+        lines = (self.folder() / "log.txt").read_text(errors="replace").splitlines()
+        return "\n".join(line for line in lines if line[:1].isdigit() and line[:len(since)] >= since)
 
     def start(self):
         self.open_camera = None
@@ -180,14 +209,26 @@ class Device:
         found = re.search(r"\d+", self.text("tvIps"))
         return int(found[0]) if found else 0
 
-    def console(self):
-        if not self.find("tvConsole"):
-            self.tap("btnToggleConsole")
-        text = wait_for(lambda: self.text("tvConsole"), 5, "the console did not open")
-        bad = [line for line in text.splitlines() if re.search(r"Error|Exception|CRITICAL|Failed", line)]
-        if bad:
-            raise Failed(f"the console says: {bad[0]}")
-        return text
+    def visible(self, name):
+        """Whether this part of the camera screen shows. Works while the screen keeps changing, unlike nodes()."""
+        found = re.search(rf"\{{\w+ (\w)\S* .*app:id/{name}\}}", self.shell(f"dumpsys activity {APP_ID}/.MainActivity"))
+        return bool(found) and found[1] == "V"
+
+    def check_console(self):
+        """Opens and closes the console. With a person in view its text changes too often to be read. The errors
+        that it shows are in the log too, where every check looks for them."""
+        button = wait_for(lambda: self.find("btnToggleConsole"), 10, "the console button did not appear")
+        for wanted, problem in ((True, "the console did not open"), (False, "the console did not close")):
+            self.tap_on(button)
+            wait_for(lambda: self.visible("consoleScrollView") == wanted, 5, problem)
+
+    def check_model(self, model):
+        """The app keeps the model file mapped in memory, and the two models differ in size."""
+        size = (check.APP / "app/src/main/assets" / MODELS[model]).stat().st_size
+        maps = self.shell(f"run-as {APP_ID} cat /proc/$(pidof {APP_ID})/maps")
+        spans = [int(end, 16) - int(start, 16) for start, end in re.findall(r"^(\w+)-(\w+) .*base\.apk$", maps, re.M)]
+        if not any(size <= span < size + 2 * 16384 for span in spans):  # whole memory pages, 16 KB at most
+            raise Failed(f"{MODELS[model]} is not loaded")
 
     def work_done(self):
         """CPU seconds of the threads that run the model."""
@@ -241,10 +282,8 @@ def start_screen(d):
 def camera_2d(model):
     def run(d):
         ips = d.camera(model, MODE_2D)
-        if f"Model loaded: {MODELS[model]}" not in d.console():
-            raise Failed(f"the console does not say that {MODELS[model]} was loaded")
-        d.tap("btnToggleConsole")
-        wait_for(lambda: not d.find("tvConsole"), 5, "the console did not close")
+        d.check_model(model)
+        d.check_console()
         wait_for(d.picture_varies, 10, "the camera picture is one flat color")
         return f"camera picture, {MODELS[model]} loaded, IPS {ips}"
     return run
@@ -310,28 +349,30 @@ def camera_3d(model):
             time.sleep(2)
             raise NotRun("needs a real phone. Here ARCore is missing, and the app asks to install it")
         ips = d.camera(model, MODE_3D)
-        wait_for(lambda: not d.find("loadingLayout"), 10, "the loading screen stayed")
-        if "ARCore session activated successfully" not in d.console():
-            raise Failed("the console does not say that ARCore started")
-        warmup = "in time" if "[SUCCESS]" in d.console() else "after the 4 s of the loading screen, or never"
-        d.tap("btnToggleConsole")
-        return f"ARCore started, IPS {ips}, first depth {warmup}"
+        wait_for(lambda: not d.visible("loadingLayout"), 10, "the loading screen stayed")
+        d.check_model(model)
+        d.check_console()
+        return f"ARCore gives frames, {MODELS[model]} loaded, IPS {ips}"
     return run
 
 
 def person_depth(d):
     if d.simulated:
         raise NotRun("needs a real phone")
+    print("         Now move the phone slowly from side to side, with the person in view.", flush=True)
     d.camera(FP32, MODE_3D)
-    lookups = lambda: re.findall(r"Depth lookups: (.*)", d.log(d.camera_since))
-    end = time.monotonic() + 20
-    while not lookups() and time.monotonic() < end:
+    # There is no depth until the phone has moved. After that 0 to 8% of the lookups fail, see docs/depth.md.
+    reports, end = [], time.monotonic() + 40
+    while time.monotonic() < end:
+        reports = re.findall(r"Depth lookups: (.*fail=(\d+)%.*)", d.log(d.camera_since))
+        good = [report for report, failed in reports if int(failed) <= 20]
+        if good:
+            return good[-1].strip()
         time.sleep(1)
-    if not lookups():
+    if not reports:
         raise NotRun("nobody was in view. Run it again with a person at 1.5 to 3 m")
-    if "fail=100%" in lookups()[-1]:
-        raise Failed("no joint got a depth")
-    return lookups()[-1].strip()
+    raise Failed(f"too few joints got a depth within 40 s ({reports[-1][0]}). A phone that stands still has no depth. "
+                 "If it did not move, run this again and move it slowly from side to side")
 
 
 def camera_permission(d):
@@ -391,13 +432,17 @@ def run_checks(d):
             status, detail = "NOT RUN", str(reason)
         except Failed as reason:
             status, detail = "FAIL", str(reason)
-        except (subprocess.TimeoutExpired, ET.ParseError, AttributeError, ValueError) as error:
+        except (subprocess.TimeoutExpired, ET.ParseError, AttributeError, TypeError, ValueError) as error:
             status, detail = "FAIL", f"the check itself broke: {type(error).__name__}: {error}"
         problems = problems_in(d.log(since))
         if problems:
             status, detail = "FAIL", f"{problems[0]} (in the log; {detail})"
         if status == "FAIL":
             d.open_camera = None  # the next check starts the app again
+            if d.locked():
+                detail = f"the phone was locked. Unlock it and run this again ({detail})"
+            elif d.simulated and re.search(rf"ANR in (?!{re.escape(APP_ID)})", d.log(since)):
+                detail = f"the simulator was too slow, other apps on it froze too. Run this again when the Mac is less busy ({detail})"
         d.screenshot(re.sub(r"\W+", "-", name))
         results[name] = {"status": status, "detail": detail}
         print(f"{status:8} {name} ({time.monotonic() - start:.0f} s): {detail}", flush=True)
@@ -465,7 +510,7 @@ def connected_phone(sdk):
         model = phone.shell("getprop ro.product.model")
         if model in PHONES:
             phone.shell("input keyevent WAKEUP")
-            if "mDreamingLockscreen=true" in phone.shell("dumpsys window | grep mDreamingLockscreen"):
+            if phone.locked():
                 sys.exit("NOT RUN  The phone is locked. Unlock it and run this again.")
             return phone
         print(f"Skipped {model}. These checks are made for: {', '.join(PHONES)}.")
@@ -514,12 +559,15 @@ def main():
         if not on_phone:
             building.result()
         for apk in APKS:
-            installed = device.run("install", "-r", "-g", "-t", apk, timeout=180)
-            if "Success" not in installed:
-                sys.exit(f"{apk.name} could not be installed: {installed.strip()}")
+            # adb writes the reason for a failure to stderr
+            installed = subprocess.run([device.adb, "-s", device.serial, "install", "-r", "-g", "-t", apk],
+                                       capture_output=True, text=True, timeout=180)
+            if "Success" not in installed.stdout:
+                sys.exit(f"{apk.name} could not be installed: {(installed.stdout + installed.stderr).strip()}")
         name = f"{device.shell('getprop ro.product.model')}, Android {device.shell('getprop ro.build.version.release')}"
         print(f"{'Phone' if on_phone else 'Simulated Pixel 8'}: {name}, app version {version()}")
-        report = {"device": name, "version": version(), "checks": run_checks(device)}
+        with device:
+            report = {"device": name, "version": version(), "checks": run_checks(device)}
     finally:
         if on_phone:
             device.run("uninstall", TEST_ID)

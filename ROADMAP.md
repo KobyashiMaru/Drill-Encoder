@@ -50,7 +50,7 @@ Known gaps in the current code are in [tech debt](docs/tech_debt.md).
 
 ### Short-term (v0.1.1)
 - [ ] **Improve IPS** — see Current Focus.
-- [ ] **Pure-visual (RGB-only 3D) solution** — for devices without ToF/LiDAR. Likely candidates: MiDaS monocular depth, or a learned 2D→3D lift on top of the existing 17 keypoints. Not yet scoped.
+- [ ] **Pure-visual (RGB-only 3D) solution** — for devices without ToF/LiDAR, and for a phone that stands still ([depth](docs/depth.md#the-phone-has-to-move)). Likely candidates: MiDaS monocular depth, or a learned 2D→3D lift on top of the existing 17 keypoints. Not yet scoped.
 - [ ] **AE/AF further testing** — the v0.1.1 fix landed but the To-Do flags "test more" on real-world variation (low light, fast motion, off-axis subjects).
 
 ### Long-term
@@ -58,7 +58,8 @@ Known gaps in the current code are in [tech debt](docs/tech_debt.md).
 - [ ] **Segment analysis** — slice a drill into phases (setup / execution / follow-through) and compute per-segment metrics from the 3D keypoint stream.
 - [ ] **Drill scoring / feedback UI** — turn 3D pose deltas into actionable posture corrections (the project's stated end-goal).
 - [ ] **More tests** — every component except `MainActivity` has [tests](docs/testing.md), and `scripts/device_check.py`
-  runs the app on a simulated Pixel 8. Open: a run on a real one, and a photo to show that a person is found.
+  runs the app on a simulated or a real Pixel 8. Open: three
+  [checks by eye](docs/plans/EXECUTION_PLAN_TESTS.md#8-result), and a photo so that a test can show that a person is found.
 - [ ] **CI build** — run `scripts/check.py` in GitHub Actions once it has proved itself locally.
 - [ ] **Replace RenderScript** — deprecated upstream. Migration target likely `androidx.camera:camera-effects` or a CameraX-native ImageAnalysis pipeline that produces RGBA directly.
 - [ ] **Model retraining / domain adaptation** — current YOLOv11-Pose is COCO-trained; drill-specific poses (extreme angles, occluded joints behind sports equipment) may need fine-tuning.

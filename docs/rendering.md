@@ -21,7 +21,7 @@ inference, so the IPS plan leaves it alone.
 - ToF: `frame.transformCoordinates2d` maps the keypoints to the view first. It handles rotation and
   aspect ratio. Commit `194ed1f` fixed a mismatch here.
 - 2D: the keypoints go to the view as they are, with no correction for the part of the image that the
-  preview crops ([TD-8](tech_debt.md)).
+  preview crops ([TD-8](tech_debt.md)) and none for a phone held sideways ([TD-24](tech_debt.md)).
 
 ## Device rotation
 

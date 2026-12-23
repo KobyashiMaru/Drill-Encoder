@@ -36,17 +36,30 @@ background at 10 m read as 1.8 m, which happened until 2026-12-23.
 3. If that fails too, `get3DJointPosition` returns `null`. The joint then keeps the default `(0, 0, 0)`,
    not its last valid position ([TD-3](tech_debt.md)).
 
-In the 2026-05-17 captures 0 to 8% of the lookups failed once the sensor was running. In the first seconds
-after the start all of them can fail, because there is no depth yet.
+In the 2026-05-17 captures 0 to 8% of the lookups failed once there was depth. Before that all of them fail.
+
+## The phone has to move
+
+ARCore works out depth from pictures taken at different places, so there is none until the phone has moved.
+Only a phone with a time-of-flight sensor has depth while it stands still
+([ARCore: depth](https://developers.google.com/ar/develop/depth)). Google lists the Pixel 8 with depth support
+and without such a sensor ([devices](https://developers.google.com/ar/devices)), so the menu name "ToF" does not
+fit it.
+
+Seen on a Pixel 8 on 2026-12-23: 100% of the lookups failed for the 60 s in which the phone stood still. When
+ARCore began to log `motion_stereo` errors, a sign that it was working on depth, that fell to 0 to 1% within
+2 s. In a run with the phone moving, the first good second came about 20 s after the start, long after the 4 s
+of the [startup](#startup). Not known: how long the depth stays good after the phone stands still again. See
+[TD-21](tech_debt.md).
 
 ## Startup
 
-The sensor needs a moment before it gives valid depth. `Warmup.isDone` looks at five
+ARCore needs a moment, and movement, before it gives valid depth. `Warmup.isDone` looks at five
 zones of 51×51 px: the center and the four corners. A zone is valid when more than 40% of its pixels
 have depth. Warmup passes with a valid center and at least two valid corners.
 
 The wormhole animation covers this time. It lasts 3 s and stays until warmup passes. After 4 s it is
-hidden anyway, so that a dark or empty scene does not block the app.
+hidden anyway, so that a dark or empty scene, or a phone that stands still, does not block the app.
 
 `acquireCameraImage` and `acquireRawDepthImage16Bits` throw `NotYetAvailableException` in the first
 frames. That is normal and must not be logged as an error.
