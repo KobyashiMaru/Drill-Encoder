@@ -1,0 +1,99 @@
+# Architecture
+
+One app module, two activities, one process. `StartActivity` picks a model and a mode. `MainActivity`
+runs the camera pipeline for that mode.
+
+## Modes
+
+| Menu choice | Pipeline | Output |
+| --- | --- | --- |
+| `ToF` | ARCore session with raw depth, drawn through OpenGL | 2D skeleton and 3D joints |
+| `MiDaS` | None yet. It falls through to the 2D pipeline: CameraX, no depth ([TD-4](tech_debt.md)) | 2D skeleton only |
+
+`MainActivity.chooseCameraMethod` starts `startARCoreSession` for `ToF` and `startCamera` for anything
+else.
+
+## Data flow and threads
+
+In ToF mode two threads work at the same time. While inference is busy, the GL thread skips new frames,
+so inferences per second (IPS) is about 1 / inference time.
+
+```text
+GL thread, each frame                          processingExecutor, one job at a time
+  session.update, draw the camera image
+  if a detection is ready:
+    acquire depth                                YoloDetector.detect
+    BodyMeasureEngine: 2D keypoint to 3D         rotate the keypoints back to the sensor image
+    keypoints to view coordinates                hand over through pendingDetection
+    post to OverlayView  -> main thread
+  if inference is idle:
+    camera image, YUV to RGB, submit  ------->
+```
+
+In 2D mode the CameraX `cameraExecutor` runs every step in sequence, then posts to the main thread.
+
+| Object | Used on |
+| --- | --- |
+| `BodyMeasureEngine`, ARCore `Session` and `Frame` | GL thread |
+| `YoloDetector` | `processingExecutor` (ToF), `cameraExecutor` (2D) |
+| `YuvToRgbConverter` | GL thread (ToF), `cameraExecutor` (2D) |
+| `OverlayView` and all other views | main thread |
+
+`YoloDetector` and `BodyMeasureEngine` reuse buffers and have no locks. A second thread would corrupt
+them. `bitmapBuffer` is shared by the two ToF threads and is safe only because `isProcessing` keeps the
+GL thread from writing to it during inference.
+
+## Coordinate spaces
+
+A keypoint passes through these spaces. Most past bugs came from mixing two of them.
+
+| Space | Range | Where |
+| --- | --- | --- |
+| Model input, upright | 0..1 | Output of `YoloDetector.detect` |
+| Sensor image (`IMAGE_NORMALIZED`) | 0..1 | After the inverse rotation in `MainActivity`. Input of `BodyMeasureEngine` |
+| Intrinsics image | pixels, usually 640×480 | Unprojection |
+| Depth image | pixels, usually 160×120 | Depth lookup |
+| View | 0..1 of the view | `OverlayView`, through `frame.transformCoordinates2d` |
+| Camera | meters | `x3d`, `y3d`, `z3d` |
+
+## Module map
+
+All in `android_app/app/src/main/java/com/example/drillencoder/`.
+
+| File | Job |
+| --- | --- |
+| `StartActivity.kt` | Start screen: model and mode menus |
+| `MainActivity.kt` | Both camera pipelines, warmup, rotation, console, IPS counter |
+| `YoloDetector.kt` | Interpreter, delegate choice, preprocessing, decoding, NMS ([inference](inference.md)) |
+| `BodyMeasureEngine.kt` | Depth lookup and unprojection to 3D ([depth](depth.md)) |
+| `OverlayView.kt` | Draws the skeleton. Also declares `Person` and `Keypoint` ([rendering](rendering.md)) |
+| `YuvToRgbConverter.kt` | Camera YUV to RGB bitmap, with RenderScript |
+| `BackgroundRenderer.kt` | Draws the ARCore camera texture |
+| `DisplayRotationHelper.kt` | Tells ARCore about view size and display rotation |
+| `ParticleView.kt` | Particle background of the start screen |
+| `PipelineProfiler.kt` | Stage timings in debug builds ([profiling](profiling.md)) |
+| `ImageUtils.kt` | Unused ([TD-10](tech_debt.md)) |
+
+The engine files (`YoloDetector`, `BodyMeasureEngine`, `PipelineProfiler`) do not import UI classes, so
+that later features can use them without a camera screen. `scripts/check.py` enforces this.
+
+## Downstream contracts
+
+Scoring, segment analysis and video playback will build on these. A change needs the owner's approval.
+`scripts/check.py` pins them.
+
+- `Person(keypoints)` and `Keypoint(x, y, conf, x3d, y3d, z3d, depthError)`.
+- `BodyMeasureEngine.get3DJointPosition` returns `{x, y, z}` in meters, or `null` when it cannot measure.
+- Intent extras from `StartActivity` to `MainActivity`: `INFERENCE_METHOD` and `MODEL_TYPE`.
+
+## Where the sections of skills.md went
+
+`skills.md` was split on 2026-12-23. The last version: `git show eb61dba:skills.md`.
+
+| Old section | Now |
+| --- | --- |
+| Domain Knowledge, ARCore Depth Pipeline, Camera / Intrinsics | [depth.md](depth.md) |
+| YOLOv11-Pose Inference | [inference.md](inference.md) |
+| YUV → RGB Conversion, Skeleton Rendering | [rendering.md](rendering.md) |
+| Two Camera Modes, Module Layout & Threading | this file |
+| Performance Patterns, Observability | [profiling.md](profiling.md) |

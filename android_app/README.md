@@ -16,8 +16,8 @@ This is an Android application that uses a YOLOv11 Pose model to detect human po
 
 ## Model
 
-The model is located in `app/src/main/assets/best_float32.tflite`.
-It was exported from the custom YOLOv11 model.
+The start screen offers two exports of the custom YOLOv11 model, both in `app/src/main/assets/`:
+`best_float32.tflite` and `best_float16.tflite`.
 
 ## Troubleshooting
 

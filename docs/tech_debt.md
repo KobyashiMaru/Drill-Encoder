@@ -1,0 +1,42 @@
+# Known gaps
+
+Read this before you call something a new bug. Each entry gives the evidence, so that a fix can start
+from it. "Suspected" means read in the code but not seen on a phone. Most fixes change app behavior, so
+they start with a plan ([workflow](workflow.md)). Delete an entry in the commit that fixes it; ids are not
+used again.
+
+## Wrong results
+
+| Id | Gap | Evidence |
+| --- | --- | --- |
+| TD-1 | Depth beyond 8.19 m comes out too small: 9 m reads as 0.81 m. | The code masks with `0x1FFF`, but `acquireRawDepthImage16Bits` uses all 16 bits ([depth](depth.md)). |
+| TD-2 | The spiral search reaches 7 to 8 px, not the intended 15. 19% of lookups failed in one capture; a full search might recover some. | `spiralOffsets` holds 225 pairs. A radius of 15 needs 960. |
+| TD-3 | A joint without depth shows `(0, 0, 0)`, which looks like a real position at the camera. | Each detection creates new `Keypoint` objects with zeros. Later features need a way to tell "not measured" apart, which touches a contract. |
+| TD-8 | Suspected: in 2D mode the skeleton is offset from the person. | `PreviewView` crops the image to fill the screen, and the overlay does not account for it. |
+| TD-9 | Suspected: a skewed image on phones whose camera rows have padding. | `YuvToRgbConverter` copies the Y plane without looking at `rowStride`. |
+
+## Reliability
+
+| Id | Gap | Evidence |
+| --- | --- | --- |
+| TD-4 | The menu offers "MiDaS", which does not exist. It runs the 2D mode. | `MainActivity.chooseCameraMethod` checks only for `ToF`. |
+| TD-5 | A delegate that cannot take the model stops detection instead of falling back to the next one. | `Interpreter(model, options)` is outside the `try` in `YoloDetector`. |
+| TD-16 | Each visit to the camera screen leaks an interpreter, an ARCore session and two threads. | `MainActivity` has no `onDestroy`. |
+| TD-14 | Depth errors other than "not ready yet" are invisible. | The `catch` around `acquireRawDepthImage16Bits` is empty. |
+
+## Measurement
+
+| Id | Gap | Evidence |
+| --- | --- | --- |
+| TD-6 | Trace sections stay open when a stage throws, which shifts the later sections in Perfetto. | `PipelineProfiler.end` is not in a `finally` for `ACQUIRE_CAMERA` and the YOLO stages. `ACQUIRE_CAMERA` throws at every start. |
+| TD-7 | The `%` column of the profiler is misleading, and the thread labels are wrong in 2D mode. | Stages that skip frames are divided by the average of all frames. Phase D of the [IPS plan](plans/IPS_optimization_plan_v2.md). |
+
+## Upkeep
+
+| Id | Gap | Evidence |
+| --- | --- | --- |
+| TD-10 | Unused code: `ImageUtils.kt`, `get3DJointPositionWithProvidedDepth`, `calculateDistance`, `DisplayRotationHelper.getRotation`. | No callers. |
+| TD-11 | `Person` and `Keypoint` are declared in the overlay's file, so the engine depends on a UI file for its types. | `OverlayView.kt` |
+| TD-12 | RenderScript is deprecated. | `YuvToRgbConverter.kt` |
+| TD-13 | The version on the start screen is typed by hand and can differ from `versionName`. | `activity_start.xml` |
+| TD-15 | `MainActivity.kt` holds both pipelines in about 940 lines, so neither can be tested without a phone. | |
