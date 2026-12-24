@@ -7,9 +7,9 @@
   ([plan](docs/plans/EXECUTION_PLAN_IPS_V3.md), [benchmarks](docs/benchmarks.md)).
 - **New on the start screen:** YOLO11n and YOLO26n, each with an input of 640 or 416.
 - **Below the goal:** the 2D mode, with 11 to 14 on a hot phone. It works in sequence and waits for its rebuild as Pure-Vision.
-- **3D distances that were far off are fixed**, not checked on a phone yet. The app now drops depth that does not fit the body
-  ([plan](docs/plans/EXECUTION_PLAN_DEPTH_TRUST.md)).
-- **No 3D on a stand with a Pixel 8.** ARCore needs a moving phone, and the app drops depth that is more than 1 s old. Drills
+- **3D distances that were far off are no longer shown.** The app drops depth that does not fit the body or is more than 1 s old
+  ([plan](docs/plans/EXECUTION_PLAN_DEPTH_TRUST.md)). A person at a measured distance is not checked yet.
+- **Hardly any 3D on a Pixel 8 in normal use.** ARCore needs a phone that moves slowly. On a stand there is none. Drills
   filmed from a stand need a phone with a depth sensor, or Pure-Vision ([TD-21](docs/tech_debt.md)).
 - **Open on a phone:** the [checks of the depth range](docs/plans/EXECUTION_PLAN_DEPTH_FIXES.md), and which of the four models is
   best for drills, which needs pictures with known joints.
@@ -35,7 +35,7 @@ intrinsics (`70b98ee`), device rotation (`c9db00a`).
 | **CameraX 2D-only mode** | `MainActivity.kt` | ✅ Completed |
 | **Pinhole 3D unprojection** | `BodyMeasureEngine.get3DJointPosition` | ✅ Completed |
 | **3×3 median depth filter** | `DepthSampler.getSmoothedDepth` | ✅ Completed |
-| **Depth has to fit the body** | `BodyDepth` | ✅ Completed, phone check open |
+| **Depth has to fit the body and be fresh** | `BodyDepth` | ✅ Completed, check at a measured distance open |
 | **Spiral-search depth fallback** | `DepthSampler.getSpiralDepth` | ✅ Completed (7 px radius) |
 | **Robust 5-zone warmup detection** | `Warmup.isDone` | ✅ Completed |
 | **YUV → RGB conversion** | `YuvToRgbConverter.kt` | ✅ Completed (RenderScript; optimization pending) |

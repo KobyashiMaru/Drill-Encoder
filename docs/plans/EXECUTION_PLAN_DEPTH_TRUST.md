@@ -2,7 +2,7 @@
 
 > **Status (2026-12-23):** approved by the owner on 2026-12-23 ("Build the fix first"), with OQ-1 (a), 3 trusted joints.
 > OQ-2 (§7) was decided the same day ("Add the limit"): depth older than 1 s is dropped. S1 to S4 and the limit are done.
-> **Open: S5, a real person at a measured distance, and the speed.**
+> **Open: S5, a real person at a measured distance.** In the real app 3D is nearly absent unless the phone moves slowly (§7).
 > **Branch:** `IPS_improvement_dev` at `eed53c5`.
 > **Fixes:** TD-25 and TD-26 in [tech debt](../tech_debt.md).
 
@@ -169,3 +169,21 @@ The new code on the 393 pictures of §2:
 The share of wrong joints rises a little because the old depth in these recordings was mostly right: the person stayed on the
 chair. The recordings have nobody who moves away or walks in while the phone is still, so what the limit prevents is not
 measured. While the phone is held still and the person moves, no joint has depth.
+
+### In the real app (2026-12-24)
+
+The finished app on a Pixel 8, one person sitting at a desk, `yolov11n-640` in ToF mode. The phone first leaned on the desk, then
+someone picked it up, moved it and put it back. Each second gives one profiler report:
+
+| Phone | Reports | What the app did |
+| --- | --- | --- |
+| Never moved since the start (a run before this one) | 45 | No depth at all, `fail=100%` |
+| Leaning on the desk after it had moved | 51 | `old=100%`, no distance. Without the limit all joints would have shown old depth |
+| Picked up and moved, about 17 s | 17 | Depth was fresh and found for nearly all joints, but only **4%** kept it. Largest spread in one person 1.6 m |
+
+- **The limit works.** No old distance was shown while the phone was still.
+- **3D is nearly absent in this kind of use.** In the recordings of §2 a phone that moved slowly from side to side kept 71 to 83%
+  of the joints. Here it was picked up, turned and moved faster, and ARCore rated almost nothing as trusted. This run did not save
+  the ratings, so it does not show how much of the dropped depth was right.
+- **Still open:** the distance of a real person at a measured 2 m and 4 m with a phone that moves slowly. The device check for
+  this has not passed on a phone yet.
