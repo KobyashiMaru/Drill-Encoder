@@ -26,7 +26,8 @@ intrinsics (`70b98ee`), device rotation (`c9db00a`).
 | Version | Status | Highlights |
 | :--- | :--- | :--- |
 | **v0.1.0** | ✅ Shipped | Initial YOLOv11-Pose + ARCore ToF pipeline; spec docs; startup animation; in-menu version display; touch-to-focus circle removed (ARCore limitation). |
-| **v0.1.1** | 🚧 In progress | AE/AF init hardened (spiral depth + robust warmup); adaptive device position; 3D intrinsics fix; skeleton render fix; IPS counter for benchmarking; **IPS optimization across inference modes (current focus)**; pure-visual solution (not yet started). |
+| **v0.1.1** | ✅ Shipped 2026-01-29 | AE/AF init hardened (spiral depth + robust warmup); adaptive device position; 3D intrinsics fix; skeleton render fix; IPS counter for benchmarking. |
+| **v0.2.0** | ✅ Shipped 2026-12-24 | YOLO on the GPU with overlapping frames, 24 to 30 IPS in ToF mode on a Pixel 8; YOLO11n and YOLO26n with an input of 640 or 416, chosen on the start screen; 3D distances that do not fit the body or are too old are dropped; unit and device tests. |
 
 ## Implemented Features
 
@@ -54,7 +55,7 @@ intrinsics (`70b98ee`), device rotation (`c9db00a`).
 
 Known gaps in the current code are in [tech debt](docs/tech_debt.md).
 
-### Short-term (v0.1.1)
+### Short-term (after v0.2.0)
 - [x] **Improve IPS** — done for ToF mode, see Current Focus.
 - [ ] **Pure-Vision mode** — replaces the 2D mode (menu choice "MiDaS") with one that estimates depth from the camera
   picture alone. The owner decided on 2026-12-23 to rebuild it, so the bugs of the 2D mode are not fixed. It would also
