@@ -126,6 +126,17 @@ class PipelineProfilerNormalTest : ProfilerTest() {
     }
 
     @Test
+    fun `the report tells how many people did not match their distance in size`() {
+        PipelineProfiler.depthMedianHit()
+        repeat(3) { PipelineProfiler.depthKept(10, 0.4f) }
+        PipelineProfiler.depthKept(0, 0f, wrongSize = true)
+        assertTrue(report().contains("old=0%  size=25%"))
+        Log.messages.clear()
+        PipelineProfiler.depthFail()
+        assertTrue(report().contains("size=0%"))
+    }
+
+    @Test
     fun `IPS counts the inferences, not the frames`() {
         repeat(15) { stage(Stage.INFERENCE_TOTAL, 2) }
         val header = report().lines().first()

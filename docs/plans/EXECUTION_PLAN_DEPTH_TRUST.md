@@ -3,6 +3,8 @@
 > **Status (2026-12-23):** approved by the owner on 2026-12-23 ("Build the fix first"), with OQ-1 (a), 3 trusted joints.
 > OQ-2 (§7) was decided the same day ("Add the limit"): depth older than 1 s is dropped. S1 to S4 and the limit are done.
 > **Open: S5, a real person at a measured distance.** In the real app 3D is nearly absent unless the phone moves slowly (§7).
+> **Since 2026-12-24** the threshold is 64 with a check of the person's size, and S5 moved to the
+> [body-size plan](EXECUTION_PLAN_BODY_SIZE.md).
 > **Branch:** `IPS_improvement_dev` at `eed53c5`.
 > **Fixes:** TD-25 and TD-26 in [tech debt](../tech_debt.md).
 

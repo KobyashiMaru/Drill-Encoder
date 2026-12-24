@@ -1,7 +1,7 @@
 # Body-size check: execution plan v1
 
 > **Status (2026-12-24):** approved by the owner on 2026-12-24 ("Build it"), with OQ-1 (a), a threshold of 64, and OQ-2 (a), no
-> distance when neither torso nor legs are visible. S1 is done. **Next: S2, then S3 on a phone.**
+> distance when neither torso nor legs are visible. S1 and S2 are done. **Next: S3 on a phone** (§7).
 > **Branch:** `IPS_improvement_dev` at `8f9bde1`.
 > **Follows:** [Trusted depth](EXECUTION_PLAN_DEPTH_TRUST.md). S3 here also covers its open step S5, a person at a measured
 > distance.
@@ -135,3 +135,20 @@ scored anyway.*
 - **Beyond 5 m** few people get a distance. 2 to 4 m stays the range for drills.
 - **Lying down with the head or the feet toward the phone.** Torso and legs all look short, so a right distance can be dropped.
 - **No 3D while the phone is still** ([TD-21](../tech_debt.md)), and hardly any while it turns fast. This plan does not change that.
+
+## 7. Findings while building
+
+The real Kotlin code ran on all 1,464 people of §2 with old and new depth. It gave the same result as the calculation behind §3 for
+all 24,888 joints:
+
+| Distance | People with a distance | Off |
+| --- | --- | --- |
+| 2 to 3 m | 73% | 0 of 230 |
+| 4 to 5 m | 56% | 0 of 162 |
+| over 5 m | 11% | 0 of 57 |
+
+- **"Off" is 0 where §3 has 1 of 230 and 1 of 58.** §3 judged the median of the trusted joints, and here it is the median of the joints
+  that kept their depth, which is what the app shows.
+- **Nobody got less than 1.5 m**, so nobody got the distance of the shelf. The largest spread between the joints of one person was
+  1.9 m.
+- **Goal 1 is met.** Goals 2 to 4 need a phone (S3).

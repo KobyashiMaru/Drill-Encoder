@@ -75,9 +75,9 @@ class BodyDepthEdgeTest {
     }
 
     @Test
-    fun `a rating of 128 is trusted and 127 is not`() {
-        assertEquals(2f, distance(2f to 128, 2f to 128, 2f to 128), 0f)
-        assertEquals(-1f, distance(2f to 128, 2f to 128, 2f to 127), 0f)
+    fun `a rating of 64 is trusted and 63 is not`() {
+        assertEquals(2f, distance(2f to 64, 2f to 64, 2f to 64), 0f)
+        assertEquals(-1f, distance(2f to 64, 2f to 64, 2f to 63), 0f)
     }
 
     @Test
@@ -204,6 +204,24 @@ class BodySizeNormalTest {
 }
 
 class BodySizeEdgeTest {
+
+    @Test
+    fun `half and one and a half times the size still match`() {
+        val body = BodyDepth()
+        for (meters in listOf(2f, 3f, 4f, 6f)) assertTrue("$meters m", body.matchesSize(meters, 4f))
+        assertFalse(body.matchesSize(1.99f, 4f))
+        assertFalse(body.matchesSize(6.01f, 4f))
+    }
+
+    @Test
+    fun `nothing matches without a distance or a size`() {
+        val body = BodyDepth()
+        assertFalse(body.matchesSize(2f, -1f))
+        assertFalse(body.matchesSize(-1f, 2f))
+        assertFalse(body.matchesSize(-1f, -1f))
+        assertFalse(body.matchesSize(2f, Float.NaN))
+        assertFalse(body.matchesSize(Float.NaN, 2f))
+    }
 
     @Test
     fun `without a visible part there is no distance`() {

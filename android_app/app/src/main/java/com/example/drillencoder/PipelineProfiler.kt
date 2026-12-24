@@ -54,6 +54,7 @@ object PipelineProfiler {
     @Volatile private var depthSpread = 0f
     @Volatile private var depthPeople = 0
     @Volatile private var depthOld = 0
+    @Volatile private var depthWrongSize = 0
 
     private var frameCounter = 0
     private var windowStartMs = System.currentTimeMillis()
@@ -79,13 +80,14 @@ object PipelineProfiler {
     fun depthFail()      { if (ENABLED) depthFails++ }
 
     /**
-     * For each person: how many joints got a distance in the end, how far apart those are in meters, and whether the
-     * depth was too [old] to use.
+     * For each person: how many joints got a distance in the end, how far apart those are in meters, whether the depth
+     * was too [old] to use, and whether the distance did not match the person's size in the picture.
      */
-    fun depthKept(joints: Int, spread: Float, old: Boolean = false) {
+    fun depthKept(joints: Int, spread: Float, old: Boolean = false, wrongSize: Boolean = false) {
         if (!ENABLED) return
         depthPeople++
         if (old) depthOld++
+        if (wrongSize) depthWrongSize++
         depthKept += joints
         if (spread > depthSpread) depthSpread = spread
     }
@@ -155,7 +157,8 @@ object PipelineProfiler {
               .append(depthTotal).append(")  kept=")
               .append(depthKept * 100 / depthTotal).append("%  spread=")
               .append(String.format("%.1f", depthSpread)).append("m  old=")
-              .append(if (depthPeople > 0) depthOld * 100 / depthPeople else 0).append("%")
+              .append(if (depthPeople > 0) depthOld * 100 / depthPeople else 0).append("%  size=")
+              .append(if (depthPeople > 0) depthWrongSize * 100 / depthPeople else 0).append("%")
         }
         sb.append("\n  NOTE: GL, prep and bgExec overlap; IPS bound by max(FRAME_TOTAL, YUV_TO_RGB + YOLO_PREPROCESS, INFERENCE_TOTAL)")
         Log.d(TAG, sb.toString())
@@ -180,6 +183,7 @@ object PipelineProfiler {
         depthSpread = 0f
         depthPeople = 0
         depthOld = 0
+        depthWrongSize = 0
         frameCounter = 0
         windowStartMs = System.currentTimeMillis()
     }

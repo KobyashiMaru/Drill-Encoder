@@ -50,18 +50,31 @@ that succeeds can still be meters off, so each depth also has to fit the body.
 ARCore rates each depth pixel from 0 to 255 and suggests to drop those below 128
 ([Frame](https://developers.google.com/ar/reference/java/com/google/ar/core/Frame), checked 2026-12-23). Soon after the
 phone starts to move, and when it moves fast, nearly all ratings are 0, and the joints of one person were up to 10 m
-apart. A single low rating means little, though: many of those pixels are right. So `BodyMeasureEngine.measurePerson`
-judges the whole body:
+apart. A single low rating means little, though: many of those pixels are right. A high one can mislead too, when the joint
+landed on a close object. So `BodyMeasureEngine.measurePerson` judges the whole body:
 
 1. The rating of a joint is the median of the 3×3 window in the confidence image (`DepthSampler.getConfidence`).
-2. The body is at the median distance of the joints rated 128 or more. With fewer than 3 of them
+2. The body is at the median distance of the joints rated 64 or more (`TRUSTED_RATING`). With fewer than 3 of them
    (`MIN_TRUSTED_JOINTS`) nobody knows where the body is, and all its joints stay without depth.
-3. A joint more than 1 m (`MAX_REACH`) from the body has no depth. It hit the background or something in front.
-4. Nobody has depth when the depth image is more than 1 s old (`MAX_AGE_NS`), see
+3. That distance has to match the size of the person in the picture (`BodyDepth.distanceBySize`). The torso, 44 cm on an
+   adult, and each thigh and shin, 42 cm, give a rough distance without any depth. The shortest one counts, because a
+   part that points at the camera looks shorter, never longer. Below 0.5 or above 1.5 times that distance the person has no
+   depth, and also when neither the torso nor a thigh nor a shin is visible.
+4. A joint more than 1 m (`MAX_REACH`) from the body has no depth. It hit the background or something in front.
+5. Nobody has depth when the depth image is more than 1 s old (`MAX_AGE_NS`), see
    [below](#the-phone-has-to-move).
 
-On recordings from a Pixel 8 (393 pictures, 2026-12-23) this cut the joints that are more than 1 m off from 3.5% to 0.8%.
-The price is high: only 54% of the joints keep a depth. The rating and the fit cost 28% of them, and the age the rest.
+How many people get a distance from depth that is not old, on recordings from a Pixel 8 (2026-12-24,
+[plan](plans/EXECUTION_PLAN_BODY_SIZE.md)). "Off" differs by more than 30% from the size of the torso:
+
+| Distance | People | With 128 and no size check | Off | Today | Off |
+| --- | --- | --- | --- | --- | --- |
+| 2 to 3 m | 322 | 71% | 2 of 214 | 73% | 0 of 230 |
+| 4 to 5 m | 291 | 22% | 3 of 64 | 56% | 0 of 162 |
+| over 5 m | 537 | 5% | 17 of 28 | 11% | 0 of 57 |
+
+"Off" is judged by nearly the same measure as the check uses, so it does not prove that the distances are right. A person at a
+measured distance is not checked yet. The numbers above 4 m come from one scene.
 
 ## The phone has to move
 

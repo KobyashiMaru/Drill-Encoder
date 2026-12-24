@@ -273,23 +273,42 @@ private class FakeConfidence(private val w: Int = 160, private val h: Int = 120)
     override fun close() = Unit
 }
 
-/** Joints side by side in the middle row, 16 depth pixels apart, so that each has its own depth and rating. */
-private class Scene(vararg metersAndRating: Pair<Float, Int>) {
+/** A person with these [joints] first, and with a torso as large in the picture as that of an adult at [looksLike] meters. */
+private fun withTorso(joints: List<Keypoint>, looksLike: Float): Person {
+    val hips = 0.1f + 0.44f / looksLike * 500 / 480
+    return Person(joints + (joints.size until 17).map {
+        when (it) {
+            5, 6 -> Keypoint(0.5f, 0.1f, 0.9f)
+            11, 12 -> Keypoint(0.5f, hips, 0.9f)
+            else -> Keypoint(0f, 0f, 0f)
+        }
+    })
+}
+
+/**
+ * Up to 5 joints side by side in the middle row, 16 depth pixels apart, so that each has its own depth and rating.
+ * The torso has no depth, so it only shows how large the person is: right for the first joint, unless told otherwise.
+ */
+private class Scene(
+    vararg metersAndRating: Pair<Float, Int>,
+    looksLike: Float = metersAndRating.first().first.takeIf { it > 0f } ?: 2f
+) {
     val depth = FakeDepth()
     val confidence = FakeConfidence()
-    val person = Person(metersAndRating.mapIndexed { i, (meters, rating) ->
+    val joints = metersAndRating.mapIndexed { i, (meters, rating) ->
         val x = 8 + 16 * i
         for (dy in -1..1) for (dx in -1..1) {
             depth.put(x + dx, 60 + dy, Math.round(meters * 1000))
             confidence.put(x + dx, 60 + dy, rating)
         }
         Keypoint((x + 0.5f) / 160, 0.5f, 0.9f)
-    })
+    }
+    val person = withTorso(joints, looksLike)
 
     fun measure(frame: Frame = FakeFrame(), engine: BodyMeasureEngine = BodyMeasureEngine(), confidence: Image? = this.confidence) =
         apply { engine.measurePerson(frame, depth, confidence, person) }
 
-    val meters get() = person.keypoints.map { it.z3d }
+    val meters get() = joints.map { it.z3d }
 }
 
 private fun meters(vararg values: Float) = values.toList()
@@ -300,7 +319,7 @@ class MeasurePersonNormalTest {
     fun `trusted joints get their positions`() {
         val scene = Scene(2f to 255, 2.1f to 255, 2.2f to 255).measure()
         assertEquals(meters(2f, 2.1f, 2.2f), scene.meters)
-        for (joint in scene.person.keypoints) {
+        for (joint in scene.joints) {
             assertPosition(joint.x3d, joint.y3d, joint.z3d, measure(joint.x, joint.y, scene.depth))
         }
     }
@@ -322,7 +341,7 @@ class MeasurePersonNormalTest {
 
     @Test
     fun `a joint that is dropped keeps all three zeros`() {
-        val joint = Scene(2f to 255, 2.1f to 255, 2.2f to 255, 9f to 255).measure().person.keypoints[3]
+        val joint = Scene(2f to 255, 2.1f to 255, 2.2f to 255, 9f to 255).measure().joints[3]
         assertPosition(0f, 0f, 0f, floatArrayOf(joint.x3d, joint.y3d, joint.z3d))
     }
 
@@ -338,7 +357,7 @@ class MeasurePersonNormalTest {
             }
             Keypoint((x + 0.5f) / 160, 0.2f, 0.9f)
         }
-        BodyMeasureEngine().measurePerson(FakeFrame(shown = 0.75f), depth, confidence, Person(joints))
+        BodyMeasureEngine().measurePerson(FakeFrame(shown = 0.75f), depth, confidence, withTorso(joints, 2f))
         assertEquals(meters(2f, 2f, 2f), joints.map { it.z3d })
     }
 
@@ -383,11 +402,13 @@ class MeasurePersonEdgeTest {
     @Test
     fun `a joint that the model is not sure about is not measured`() {
         val scene = Scene(2f to 255, 2f to 255, 2f to 255)
-        val unsure = Keypoint(scene.person.keypoints[0].x, 0.5f, 0.3f)
-        BodyMeasureEngine().measurePerson(FakeFrame(), scene.depth, scene.confidence, Person(scene.person.keypoints + unsure))
-        assertEquals(0f, unsure.z3d, 0f)
-        BodyMeasureEngine().measurePerson(FakeFrame(), scene.depth, scene.confidence, Person(scene.person.keypoints.take(2) + unsure))
-        assertEquals(0f, unsure.z3d, 0f)
+        val unsure = Keypoint(scene.joints[0].x, 0.5f, 0.3f)
+        BodyMeasureEngine().measurePerson(FakeFrame(), scene.depth, scene.confidence, withTorso(scene.joints + unsure, 2f))
+        assertEquals(meters(2f, 2f, 2f, 0f), (scene.joints + unsure).map { it.z3d })
+        // It does not count as the third trusted joint either
+        val two = Scene(2f to 255, 2f to 255)
+        BodyMeasureEngine().measurePerson(FakeFrame(), two.depth, two.confidence, withTorso(two.joints + unsure, 2f))
+        assertEquals(meters(0f, 0f, 0f), (two.joints + unsure).map { it.z3d })
     }
 
     @Test
@@ -407,7 +428,7 @@ class MeasurePersonEdgeTest {
     fun `a failing camera leaves zeros and a message at the joint`() {
         val scene = Scene(2f to 255, 2f to 255, 2f to 255).measure(frame = BrokenFrame())
         assertEquals(meters(0f, 0f, 0f), scene.meters)
-        assertTrue(scene.person.keypoints.all { it.depthError == "Error in BodyMeasureEngine: session is paused" })
+        assertTrue(scene.joints.all { it.depthError == "Error in BodyMeasureEngine: session is paused" })
     }
 
     @Test
@@ -419,10 +440,90 @@ class MeasurePersonEdgeTest {
 
     @Test
     fun `joints outside the depth image have no distance and do not count as trusted`() {
-        val joints = listOf(0.05f, 0.5f, 0.55f, 0.95f).map { Keypoint(0.5f, it, 0.9f) }
-        val depth = FakeDepth().fill(2000)
-        val confidence = FakeConfidence().fill(255)
-        BodyMeasureEngine().measurePerson(FakeFrame(shown = 0.75f), depth, confidence, Person(joints))
-        assertEquals(meters(0f, 0f, 0f, 0f), joints.map { it.z3d })
+        // A thigh as large as at 2 m, above the depth image, and one more joint below it
+        fun person(vararg inside: Float) = Person(List(17) { Keypoint(0.5f, inside.getOrElse(it) { 0f }, if (it < inside.size) 0.9f else 0f) }
+            .toMutableList().also {
+                it[4] = Keypoint(0.5f, 0.95f, 0.9f)
+                it[11] = Keypoint(0.3f, 0.05f, 0.9f)
+                it[13] = Keypoint(0.3f + 0.42f / 2 * 500 / 640, 0.05f, 0.9f)
+            })
+        fun measured(person: Person): List<Float> {
+            BodyMeasureEngine().measurePerson(FakeFrame(shown = 0.75f), FakeDepth().fill(2000), FakeConfidence().fill(255), person)
+            return person.keypoints.map { it.z3d }
+        }
+        assertTrue(measured(person(0.5f, 0.55f)).all { it == 0f })
+        assertEquals(List(17) { if (it < 3) 2f else 0f }, measured(person(0.5f, 0.55f, 0.6f)))
+    }
+}
+
+/** The distances of a person whose every joint has the same depth, with the best rating. */
+private fun everywhere(millimeters: Int, looksLike: Float): List<Float> {
+    val person = withTorso(List(5) { Keypoint(0.4f + it * 0.05f, 0.1f, 0.9f) }, looksLike)
+    BodyMeasureEngine().measurePerson(FakeFrame(), FakeDepth().fill(millimeters), FakeConfidence().fill(255), person)
+    return person.keypoints.filter { it.conf > 0f }.map { it.z3d }
+}
+
+/** The distance has to match the size of the person in the picture. */
+class PersonSizeNormalTest {
+
+    @Test
+    fun `a person behind a shelf does not get the distance of the shelf`() {
+        assertTrue(everywhere(900, looksLike = 6.4f).all { it == 0f })
+    }
+
+    @Test
+    fun `a person does not get the distance of the wall behind`() {
+        assertTrue(everywhere(5000, looksLike = 2f).all { it == 0f })
+    }
+
+    @Test
+    fun `the same depth is right for a person of that size`() {
+        assertTrue(everywhere(900, looksLike = 0.9f).all { it == 0.9f })
+        assertTrue(everywhere(5000, looksLike = 5f).all { it == 5f })
+    }
+
+    @Test
+    fun `a child keeps its distance although it looks farther away`() {
+        assertTrue(everywhere(3000, looksLike = 3f * 0.44f / 0.30f).all { it == 3f })
+    }
+
+    @Test
+    fun `a rating of 64 is enough for a person of the right size`() {
+        assertEquals(meters(4.5f, 4.5f, 4.5f), Scene(4.5f to 64, 4.5f to 64, 4.5f to 64).measure().meters)
+        assertEquals(meters(0f, 0f, 0f), Scene(4.5f to 63, 4.5f to 63, 4.5f to 63).measure().meters)
+    }
+}
+
+class PersonSizeEdgeTest {
+
+    @Test
+    fun `without a visible torso or leg there is no distance`() {
+        val scene = Scene(2f to 255, 2f to 255, 2f to 255)
+        BodyMeasureEngine().measurePerson(FakeFrame(), scene.depth, scene.confidence, Person(scene.joints))
+        assertEquals(meters(0f, 0f, 0f), scene.meters)
+        BodyMeasureEngine().measurePerson(
+            FakeFrame(), scene.depth, scene.confidence, Person(scene.joints + List(14) { Keypoint(0f, 0f, 0f) }))
+        assertEquals(meters(0f, 0f, 0f), scene.meters)
+    }
+
+    @Test
+    fun `the size of the person before does not stay`() {
+        val engine = BodyMeasureEngine()
+        assertEquals(meters(2f, 2f, 2f), Scene(2f to 255, 2f to 255, 2f to 255).measure(engine = engine).meters)
+        assertEquals(meters(0f, 0f, 0f), Scene(2f to 255, 2f to 255, 2f to 255, looksLike = 6f).measure(engine = engine).meters)
+        assertEquals(meters(6f, 6f, 6f), Scene(6f to 255, 6f to 255, 6f to 255).measure(engine = engine).meters)
+    }
+
+    @Test
+    fun `the size uses the focal length of each axis`() {
+        // Someone lies across the picture. With the axes swapped the thigh would look four times as long
+        val scene = Scene(3f to 255, 3f to 255, 3f to 255)
+        val person = Person(scene.person.keypoints.toMutableList().also {
+            for (i in 5..12) it[i] = Keypoint(0f, 0f, 0f)
+            it[11] = Keypoint(0.6f, 0.1f, 0.9f)
+            it[13] = Keypoint(0.6f + 0.42f / 3 * 1000 / 640, 0.1f, 0.9f)
+        })
+        BodyMeasureEngine().measurePerson(FakeFrame(fx = 1000f, fy = 250f), scene.depth, scene.confidence, person)
+        assertEquals(meters(3f, 3f, 3f), scene.meters)
     }
 }

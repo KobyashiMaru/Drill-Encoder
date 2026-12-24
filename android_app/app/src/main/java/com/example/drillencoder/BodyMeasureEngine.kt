@@ -24,11 +24,18 @@ class BodyMeasureEngine {
     private var positions = arrayOfNulls<FloatArray>(17)
     private var depths = FloatArray(17)
     private var ratings = IntArray(17)
+    private var sizeX = FloatArray(17)
+    private var sizeY = FloatArray(17)
+    private var scores = FloatArray(17)
+
+    // The width and height of the picture divided by the focal length, from the last joint that had a depth
+    private var viewX = 0f
+    private var viewY = 0f
 
     /**
      * Measures the joints of one person and sets their x3d, y3d and z3d. A joint keeps its zeros when it has no depth,
-     * when its depth does not fit the rest of the body, when ARCore trusts too few joints, or when [depthImage] is old,
-     * see [BodyDepth].
+     * when its depth does not fit the rest of the body, when ARCore trusts too few joints, when the distance does not
+     * match the size of the person in the picture, or when [depthImage] is old, see [BodyDepth].
      * @param confidenceImage ARCore's rating of [depthImage], from the same frame. Without it nothing is trusted
      */
     fun measurePerson(frame: Frame, depthImage: Image, confidenceImage: Image?, person: Person) {
@@ -37,6 +44,9 @@ class BodyMeasureEngine {
             positions = arrayOfNulls(joints.size)
             depths = FloatArray(joints.size)
             ratings = IntArray(joints.size)
+            sizeX = FloatArray(joints.size)
+            sizeY = FloatArray(joints.size)
+            scores = FloatArray(joints.size)
         }
         val rating = confidenceImage?.takeIf { it.width == depthImage.width && it.height == depthImage.height }?.planes?.get(0)
         for (i in joints.indices) {
@@ -51,7 +61,9 @@ class BodyMeasureEngine {
         }
 
         val fresh = bodyDepth.isFresh(frame.timestamp, depthImage.timestamp)
-        val bodyDistance = if (fresh) bodyDepth.distance(depths, ratings, joints.size) else -1f
+        var bodyDistance = if (fresh) bodyDepth.distance(depths, ratings, joints.size) else -1f
+        val wrongSize = bodyDistance > 0f && !bodyDepth.matchesSize(bodyDistance, distanceBySize(joints))
+        if (wrongSize) bodyDistance = -1f
         var kept = 0
         var nearest = Float.MAX_VALUE
         var farthest = 0f
@@ -66,7 +78,17 @@ class BodyMeasureEngine {
             nearest = minOf(nearest, position[2])
             farthest = maxOf(farthest, position[2])
         }
-        PipelineProfiler.depthKept(kept, if (kept > 0) farthest - nearest else 0f, old = !fresh)
+        PipelineProfiler.depthKept(kept, if (kept > 0) farthest - nearest else 0f, old = !fresh, wrongSize = wrongSize)
+    }
+
+    /** Needs [viewX] and [viewY], so at least one of the [joints] must have had a depth. */
+    private fun distanceBySize(joints: List<Keypoint>): Float {
+        for (i in joints.indices) {
+            sizeX[i] = joints[i].x * viewX
+            sizeY[i] = joints[i].y * viewY
+            scores[i] = joints[i].conf
+        }
+        return bodyDepth.distanceBySize(sizeX, sizeY, scores, joints.size)
     }
 
     /**
@@ -136,6 +158,8 @@ class BodyMeasureEngine {
             // Formula: X = (u - cx) * Z / fx
             val principals = intrinsics.principalPoint // {cx, cy}
             val focals = intrinsics.focalLength        // {fx, fy}
+            viewX = dim[0] / focals[0]
+            viewY = dim[1] / focals[1]
             
             val x = (u_i - principals[0]) * z / focals[0]
             val y = (v_i - principals[1]) * z / focals[1]

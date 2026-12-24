@@ -11,6 +11,9 @@ import kotlin.math.sqrt
  * does not trust itself, and that can be meters off. A single rating is a poor judge, because a pixel with a low one is
  * often right. So the joints with a good rating say where the body is, and every joint has to fit that.
  *
+ * That is not enough when the joints land on something close, such as a shelf in front of the person: ARCore trusts it,
+ * and the joints agree with each other. So the distance also has to match the size of the person in the picture.
+ *
  * One instance belongs to one thread, because it reuses a buffer.
  */
 class BodyDepth {
@@ -77,11 +80,18 @@ class BodyDepth {
         return if (largest > 0f) 1f / largest else -1f
     }
 
+    /** Whether a body at [bodyDistance] can look as large as one at [bySize], both in meters. */
+    fun matchesSize(bodyDistance: Float, bySize: Float) =
+        bodyDistance > 0f && bySize > 0f && bodyDistance >= bySize * MIN_OF_SIZE && bodyDistance <= bySize * MAX_OF_SIZE
+
     private fun length(x: Float, y: Float) = sqrt(x * x + y * y)
 
     companion object {
-        /** Google's suggestion for the lowest rating to use, see docs/depth.md. */
-        const val TRUSTED_RATING = 128
+        /**
+         * The lowest rating that counts. Google suggests 128 for single pixels. Here three joints have to agree and match
+         * the size of the body, and 64 finds more than twice as many people at 4 to 5 m, see docs/depth.md.
+         */
+        const val TRUSTED_RATING = 64
 
         /** Two would keep a few more joints, but bad depth images then let some wrong ones through. */
         const val MIN_TRUSTED_JOINTS = 3
@@ -98,7 +108,14 @@ class BodyDepth {
         /** Meters from hip to knee, and about the same from knee to ankle. */
         const val LEG_PART = 0.42f
 
-        /** Joints below this score are too uncertain to measure a length with. */
+        /**
+         * How far the distance may be from the one by size, as a factor. Loose on purpose: a child looks farther away than
+         * it is, and so does a person whose torso and legs all point at the camera.
+         */
+        const val MIN_OF_SIZE = 0.5f
+        const val MAX_OF_SIZE = 1.5f
+
+        /** Joints up to this score are too uncertain to measure a length with. */
         const val MIN_PART_SCORE = 0.5f
 
         // Places in the list of joints. Each left one is followed by its right one, and hips, knees and ankles follow
