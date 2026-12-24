@@ -2,8 +2,8 @@
 
 > **Status (2026-12-24):** approved by the owner on 2026-12-24 ("Build it"), with OQ-1 (a), a threshold of 64, and OQ-2 (a), no
 > distance when neither torso nor legs are visible. S3 showed that OQ-2 (a) drops too many people, so on the same day the owner
-> approved OQ-3 (a), shoulders and upper arms ("build the fix"). S1, S2 and that fix are done. S3 is partly done (§8).
-> **Next: the rest of S3 on a phone**, a person at a measured 4 m and the speed.
+> approved OQ-3 (a), shoulders and upper arms ("build the fix"). S1, S2 and that fix are done. S3 is done: distances against the floor (§8, §9), and
+> the speed ([benchmarks](../benchmarks.md#with-the-body-size-check)). **Completed**, with the open points named in §9.
 > **Branch:** `IPS_improvement_dev` at `8f9bde1`.
 > **Follows:** [Trusted depth](EXECUTION_PLAN_DEPTH_TRUST.md). S3 here also covers its open step S5, a person at a measured
 > distance.
@@ -193,4 +193,34 @@ calculation for all 44,540 joints. At 2 to 3 m 76% have a distance, at 4 to 5 m 
 recording above it is 71% for the person in front, with 2 of 317 more than 0.5 m off, and 69% for the person behind, with 42 of 325.
 Most of those 42 seem to be [TD-28](../tech_debt.md), and some are from the first seconds.
 
-The speed is not measured yet.
+The speed is in §9.
+
+## 9. Findings on the phone (S3, second recording)
+
+Recorded on 2026-12-24 with the fix of OQ-3: 483 pictures, 2.2 minutes. A person in black stood beside a long counter, whole body in the
+picture, about 2.3 m away in step 1 and 2.7 to 5.5 m after that. No distance was measured with a tape, so the reference is again the
+floor: the feet of the person, with carpet tiles of 0.49 to 0.51 m as the check of the scale.
+
+| Distance | Rule | Have a distance | Error 10/50/90% | More than 0.4 m off |
+| --- | --- | --- | --- | --- |
+| 3.4 to 4.4 m, 184 pictures | **Now** | 50% | -0.14 / -0.05 / +0.03 m | 0 of 92 |
+| | Before (128, no check) | 46% | -0.15 / -0.07 / 0.00 m | 0 of 84 |
+| 4.4 to 5.6 m, 90 pictures | **Now** | **73%** | -0.53 / -0.25 / -0.08 m | 17 of 66 |
+| | Before (128, no check) | 37% | -0.50 / -0.21 / -0.11 m | 10 of 33 |
+
+- **The gain above 4 m is real.** Twice as many pictures have a distance, with errors of the same size. This is the first check of it that does
+  not use the size of the body.
+- **Step 1 had no distance at all, and that was right.** ARCore lost its motion: for 18 s it placed the phone up to 39 m away while it stood
+  in one place, and it reported `TRACKING` all the time. Its depth said 18 m for a person at about 2.3 m, nearly all of it rated below 10.
+  The first trusted depth came 42 s after the start, after the owner had walked on ([TD-29](../tech_debt.md)).
+
+**The goals of §1:**
+
+| Goal | Result |
+| --- | --- |
+| 1. The numbers on the recordings | Met (§7, §8) |
+| 2. Within 0.2 m at 2 m and 0.4 m at 4 m | Met against the floor, not with a tape: at 2.0 m the error is -0.16 to -0.08 m (§8, 10 to 90%), at 3.4 to 4.4 m all 92 are within 0.4 m |
+| 3. Never the distance of a close object | Partly. Beside the counter 2 of 162 distances are more than 0.8 m too short. A close object beside the person while the phone turns fast was not recorded, only the older recordings have that |
+| 4. Checks and speed | Met, narrowly: 24.5 IPS standing still and 25.1 moved by hand, goal 24. `DEPTH_FUSE` went from 0 to 1 ms. The gate and the simulated Pixel 8 pass |
+
+Nobody bent toward the phone in either recording, so that is only covered by unit tests.

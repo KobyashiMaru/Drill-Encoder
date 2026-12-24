@@ -44,6 +44,21 @@ What these show: ToF mode stays above 15 for at least 10 minutes. The model is s
 the conversion on the CPU more than the GPU, so on a hot phone both take about the same time. The 2D mode does
 everything in sequence and stays below 15.
 
+## With the body-size check
+
+Pixel 8, 2026-12-24, commit `f0f6ce8`, ToF mode with `yolov11n-640`, charging. One run each, medians of the first 30 s, from the same start as
+the 25.6 IPS above. This is the check of the [body-size plan](plans/EXECUTION_PLAN_BODY_SIZE.md).
+
+| Phone | Start: battery, skin | Length | Conversion + preparation | Inference | `DEPTH_FUSE` | IPS |
+| --- | --- | --- | --- | --- | --- | --- |
+| Standing still | 36.5 °C, 36.6 °C | 51 s | 16 + 7 | 37 | 1 | **24.5** |
+| Moved by hand | 36.5 °C, 36.9 °C | 72 s | 15 + 7 | 37 | 1 | **25.1** |
+| Standing still, before the check (2026-12-23) | 36.4 °C, 36.9 °C | 50 s | 15 + 7 | 37 | 0 | 25.6 |
+
+The check costs at most 1 ms on the GL thread, next to the inference and not before it. With one run each, a difference of about 1 IPS can be chance.
+Only the run by hand has distances, because ARCore needs a moving phone: the first one came 2 s after the first report. After that 48% of the joints
+had one, and 80% in the 50 of 69 windows with new depth.
+
 ## Before: on the CPU
 
 | Date | Phone | Mode | Model | Delegate | Start | Length | Inference ms, first 30 s | Inference ms, whole run | IPS, first 30 s | Capture |

@@ -5,8 +5,8 @@ what is true today, read the topic docs.
 
 | Plan | Status |
 | --- | --- |
-| [Body-size check](EXECUTION_PLAN_BODY_SIZE.md) | **In progress**, approved 2026-12-24 |
-| [Trusted depth](EXECUTION_PLAN_DEPTH_TRUST.md) | Built 2026-12-23. **A person at a measured distance is open (S5)**, now a part of the plan above |
+| [Body-size check](EXECUTION_PLAN_BODY_SIZE.md) | Done 2026-12-24. Distances checked against the floor, not with a tape. **A close object during a fast turn is open** |
+| [Trusted depth](EXECUTION_PLAN_DEPTH_TRUST.md) | Done 2026-12-23. Its open step S5 was done in the plan above |
 | [IPS v3: GPU, overlapping frames, four models](EXECUTION_PLAN_IPS_V3.md) | Done 2026-12-23. The goal is reached in ToF mode. Open: a person at a measured 10 m, and the skeleton in the other landscape position |
 | [Unit and device tests](EXECUTION_PLAN_TESTS.md) | Done 2026-12-23. **Three checks by eye on a real Pixel 8 are open** |
 | [Depth range and search radius](EXECUTION_PLAN_DEPTH_FIXES.md) | Code done 2026-12-23. **Phone checks (§5) open** |

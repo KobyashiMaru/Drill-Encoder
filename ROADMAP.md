@@ -8,10 +8,11 @@
 - **New on the start screen:** YOLO11n and YOLO26n, each with an input of 640 or 416.
 - **Below the goal:** the 2D mode, with 11 to 14 on a hot phone. It works in sequence and waits for its rebuild as Pure-Vision.
 - **3D distances that were far off are no longer shown.** The app drops depth that does not fit the body or is more than 1 s old
-  ([plan](docs/plans/EXECUTION_PLAN_DEPTH_TRUST.md)). A person at a measured distance is not checked yet.
+  ([plan](docs/plans/EXECUTION_PLAN_DEPTH_TRUST.md)).
 - **More distances at 4 to 5 m, and none from objects close to the phone.** The app accepts depth that ARCore rates lower, but
   it has to match the size of the person ([plan](docs/plans/EXECUTION_PLAN_BODY_SIZE.md)). A test on a phone confirmed the
-  distances at 2 to 3 m, also for people partly hidden by a chair. Next: a person at a measured 4 m, and speed.
+  distances at 2 to 4.4 m, also for people partly hidden by a chair, and the speed
+  stays at 24.5 to 25 IPS.
 - **Hardly any 3D on a Pixel 8 in normal use.** ARCore needs a phone that moves slowly. On a stand there is none. Drills
   filmed from a stand need a phone with a depth sensor, or Pure-Vision ([TD-21](docs/tech_debt.md)).
 - **Open on a phone:** the [checks of the depth range](docs/plans/EXECUTION_PLAN_DEPTH_FIXES.md), and which of the four models is
@@ -38,7 +39,7 @@ intrinsics (`70b98ee`), device rotation (`c9db00a`).
 | **CameraX 2D-only mode** | `MainActivity.kt` | ✅ Completed |
 | **Pinhole 3D unprojection** | `BodyMeasureEngine.get3DJointPosition` | ✅ Completed |
 | **3×3 median depth filter** | `DepthSampler.getSmoothedDepth` | ✅ Completed |
-| **Depth has to fit the body, match its size and be fresh** | `BodyDepth` | ✅ Completed, check at a measured distance open |
+| **Depth has to fit the body, match its size and be fresh** | `BodyDepth` | ✅ Completed, checked at 2 to 5.6 m against the floor |
 | **Spiral-search depth fallback** | `DepthSampler.getSpiralDepth` | ✅ Completed (7 px radius) |
 | **Robust 5-zone warmup detection** | `Warmup.isDone` | ✅ Completed |
 | **YUV → RGB conversion** | `YuvToRgbConverter.kt` | ✅ Completed (RenderScript; optimization pending) |

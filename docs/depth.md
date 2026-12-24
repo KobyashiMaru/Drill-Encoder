@@ -81,7 +81,11 @@ A later recording has a reference that does not come from the body: chairs on a 
 ([findings](plans/EXECUTION_PLAN_BODY_SIZE.md#8-findings-on-the-phone-s3-first-recording)). Two people sat one behind the other, each
 partly hidden by a chair. The one in front, 2 to 3.5 m away, has a distance in 71% of the pictures, and 315 of 317 are right to 0.5 m.
 The one behind has one in 69%, and 283 of 325 are right. Many of the others are the distance of the person in front
-([TD-28](tech_debt.md)). Nobody at a measured 4 m is checked yet.
+([TD-28](tech_debt.md)).
+
+A person who stood in full view was checked against the place of the feet on the floor
+([findings](plans/EXECUTION_PLAN_BODY_SIZE.md#9-findings-on-the-phone-s3-second-recording)). At 3.4 to 4.4 m half of the pictures have a
+distance, and all 92 are right to 0.4 m. At 4.4 to 5.6 m it is 73%, typically 25 cm too short, and 49 of 66 are right to 0.4 m.
 
 ## The phone has to move
 
