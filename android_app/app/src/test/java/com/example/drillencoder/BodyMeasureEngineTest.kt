@@ -463,8 +463,27 @@ private fun everywhere(millimeters: Int, looksLike: Float): List<Float> {
     return person.keypoints.filter { it.conf > 0f }.map { it.z3d }
 }
 
+/** The same for a person whose hips and legs are hidden, with shoulders as wide as those of an adult at [looksLike] meters. */
+private fun behindTable(millimeters: Int, looksLike: Float): List<Float> {
+    val half = 0.18f / looksLike * 500 / 640
+    val head = List(5) { Keypoint(0.48f + it * 0.01f, 0.2f, 0.9f) }
+    val person = Person(head + Keypoint(0.5f - half, 0.3f, 0.9f) + Keypoint(0.5f + half, 0.3f, 0.9f) + List(10) { Keypoint(0.5f, 0.6f, 0.4f) })
+    BodyMeasureEngine().measurePerson(FakeFrame(), FakeDepth().fill(millimeters), FakeConfidence().fill(255), person)
+    return person.keypoints.take(7).map { it.z3d }
+}
+
 /** The distance has to match the size of the person in the picture. */
 class PersonSizeNormalTest {
+
+    @Test
+    fun `a person behind a table keeps the distance`() {
+        assertEquals(List(7) { 3f }, behindTable(3000, looksLike = 3f))
+    }
+
+    @Test
+    fun `a person behind a table does not get the distance of something close`() {
+        assertEquals(List(7) { 0f }, behindTable(900, looksLike = 3f))
+    }
 
     @Test
     fun `a person behind a shelf does not get the distance of the shelf`() {
@@ -497,7 +516,7 @@ class PersonSizeNormalTest {
 class PersonSizeEdgeTest {
 
     @Test
-    fun `without a visible torso or leg there is no distance`() {
+    fun `without a visible part of the body there is no distance`() {
         val scene = Scene(2f to 255, 2f to 255, 2f to 255)
         BodyMeasureEngine().measurePerson(FakeFrame(), scene.depth, scene.confidence, Person(scene.joints))
         assertEquals(meters(0f, 0f, 0f), scene.meters)

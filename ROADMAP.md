@@ -10,7 +10,8 @@
 - **3D distances that were far off are no longer shown.** The app drops depth that does not fit the body or is more than 1 s old
   ([plan](docs/plans/EXECUTION_PLAN_DEPTH_TRUST.md)). A person at a measured distance is not checked yet.
 - **More distances at 4 to 5 m, and none from objects close to the phone.** The app accepts depth that ARCore rates lower, but
-  it has to match the size of the person ([plan](docs/plans/EXECUTION_PLAN_BODY_SIZE.md)). Next: the test on a phone.
+  it has to match the size of the person ([plan](docs/plans/EXECUTION_PLAN_BODY_SIZE.md)). A test on a phone confirmed the
+  distances at 2 to 3 m, also for people partly hidden by a chair. Next: a person at a measured 4 m, and speed.
 - **Hardly any 3D on a Pixel 8 in normal use.** ARCore needs a phone that moves slowly. On a stand there is none. Drills
   filmed from a stand need a phone with a depth sensor, or Pure-Vision ([TD-21](docs/tech_debt.md)).
 - **Open on a phone:** the [checks of the depth range](docs/plans/EXECUTION_PLAN_DEPTH_FIXES.md), and which of the four models is

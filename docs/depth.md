@@ -58,8 +58,9 @@ landed on a close object. So `BodyMeasureEngine.measurePerson` judges the whole 
    (`MIN_TRUSTED_JOINTS`) nobody knows where the body is, and all its joints stay without depth.
 3. That distance has to match the size of the person in the picture (`BodyDepth.distanceBySize`). The torso, 44 cm on an
    adult, and each thigh and shin, 42 cm, give a rough distance without any depth. The shortest one counts, because a
-   part that points at the camera looks shorter, never longer. Below 0.5 or above 1.5 times that distance the person has no
-   depth, and also when neither the torso nor a thigh nor a shin is visible.
+   part that points at the camera looks shorter, never longer. When none of them is visible, for example behind a table, the
+   shoulders (36 cm) and the upper arms (29 cm) count. Below 0.5 or above 1.5 times that distance the person has no depth, and
+   also when no part is visible.
 4. A joint more than 1 m (`MAX_REACH`) from the body has no depth. It hit the background or something in front.
 5. Nobody has depth when the depth image is more than 1 s old (`MAX_AGE_NS`), see
    [below](#the-phone-has-to-move).
@@ -69,12 +70,18 @@ How many people get a distance from depth that is not old, on recordings from a 
 
 | Distance | People | With 128 and no size check | Off | Today | Off |
 | --- | --- | --- | --- | --- | --- |
-| 2 to 3 m | 322 | 71% | 2 of 214 | 73% | 0 of 230 |
+| 2 to 3 m | 322 | 71% | 2 of 214 | 76% | 0 of 230 |
 | 4 to 5 m | 291 | 22% | 3 of 64 | 56% | 0 of 162 |
 | over 5 m | 537 | 5% | 17 of 28 | 11% | 0 of 57 |
 
-"Off" is judged by nearly the same measure as the check uses, so it does not prove that the distances are right. A person at a
-measured distance is not checked yet. The numbers above 4 m come from one scene.
+"Off" is judged by nearly the same measure as the check uses, so it does not prove that the distances are right. The numbers above
+4 m come from one scene.
+
+A later recording has a reference that does not come from the body: chairs on a floor with 50 cm tiles
+([findings](plans/EXECUTION_PLAN_BODY_SIZE.md#8-findings-on-the-phone-s3-first-recording)). Two people sat one behind the other, each
+partly hidden by a chair. The one in front, 2 to 3.5 m away, has a distance in 71% of the pictures, and 315 of 317 are right to 0.5 m.
+The one behind has one in 69%, and 283 of 325 are right. Many of the others are the distance of the person in front
+([TD-28](tech_debt.md)). Nobody at a measured 4 m is checked yet.
 
 ## The phone has to move
 

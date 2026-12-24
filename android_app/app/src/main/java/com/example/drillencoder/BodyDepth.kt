@@ -53,11 +53,14 @@ class BodyDepth {
      * The distance of a body by its size in the picture. It is rough, but it needs no depth, so it can tell a person
      * from a close object that covers the joints. The torso, the thighs and the shins each give a distance, and the
      * shortest one counts: a part that points at the camera looks shorter and so farther away, never closer.
+     *
+     * When none of them is visible, for example behind a table, the shoulders and the upper arms count. They are a
+     * rougher measure, because the shoulders look narrow from the side, so they never overrule the torso or a leg.
      * @param x      Where each joint is, in pixels divided by the focal length. The order is the one of COCO
      * @param y      The same for the other axis
      * @param scores How sure the model is about each joint
      * @param count  How many joints there are. The arrays can be longer
-     * @return Meters, or -1 when neither the torso nor a thigh nor a shin is visible
+     * @return Meters, or -1 when none of these parts is visible
      */
     fun distanceBySize(x: FloatArray, y: FloatArray, scores: FloatArray, count: Int): Float {
         if (count <= RIGHT_ANKLE) return -1f
@@ -71,11 +74,13 @@ class BodyDepth {
             if (size > largest) largest = size
         }
         // The left and the right side: hip to knee, then knee to ankle
-        for (from in LEFT_HIP..RIGHT_KNEE) {
-            val to = from + 2
-            if (scores[from] <= MIN_PART_SCORE || scores[to] <= MIN_PART_SCORE) continue
-            val size = length(x[from] - x[to], y[from] - y[to]) / LEG_PART
-            if (size > largest) largest = size
+        for (from in LEFT_HIP..RIGHT_KNEE) largest = maxOf(largest, partSize(x, y, scores, from, from + 2, LEG_PART))
+        if (largest == 0f) {
+            largest = partSize(x, y, scores, LEFT_SHOULDER, RIGHT_SHOULDER, SHOULDERS)
+            // The left and the right side: shoulder to elbow
+            for (from in LEFT_SHOULDER..RIGHT_SHOULDER) {
+                largest = maxOf(largest, partSize(x, y, scores, from, from + 2, UPPER_ARM))
+            }
         }
         return if (largest > 0f) 1f / largest else -1f
     }
@@ -83,6 +88,13 @@ class BodyDepth {
     /** Whether a body at [bodyDistance] can look as large as one at [bySize], both in meters. */
     fun matchesSize(bodyDistance: Float, bySize: Float) =
         bodyDistance > 0f && bySize > 0f && bodyDistance >= bySize * MIN_OF_SIZE && bodyDistance <= bySize * MAX_OF_SIZE
+
+    /** How large a part of [meters] looks between two joints, or 0 when one of them is uncertain or not a number. */
+    private fun partSize(x: FloatArray, y: FloatArray, scores: FloatArray, from: Int, to: Int, meters: Float): Float {
+        if (scores[from] <= MIN_PART_SCORE || scores[to] <= MIN_PART_SCORE) return 0f
+        val size = length(x[from] - x[to], y[from] - y[to]) / meters
+        return if (size > 0f) size else 0f
+    }
 
     private fun length(x: Float, y: Float) = sqrt(x * x + y * y)
 
@@ -108,6 +120,12 @@ class BodyDepth {
         /** Meters from hip to knee, and about the same from knee to ankle. */
         const val LEG_PART = 0.42f
 
+        /** Meters from one shoulder to the other, as the pose model marks them on an adult. */
+        const val SHOULDERS = 0.36f
+
+        /** Meters from shoulder to elbow. */
+        const val UPPER_ARM = 0.29f
+
         /**
          * How far the distance may be from the one by size, as a factor. Loose on purpose: a child looks farther away than
          * it is, and so does a person whose torso and legs all point at the camera.
@@ -118,8 +136,8 @@ class BodyDepth {
         /** Joints up to this score are too uncertain to measure a length with. */
         const val MIN_PART_SCORE = 0.5f
 
-        // Places in the list of joints. Each left one is followed by its right one, and hips, knees and ankles follow
-        // each other
+        // Places in the list of joints. Each left one is followed by its right one, elbows follow shoulders, and hips,
+        // knees and ankles follow each other
         private const val LEFT_SHOULDER = 5
         private const val RIGHT_SHOULDER = 6
         private const val LEFT_HIP = 11

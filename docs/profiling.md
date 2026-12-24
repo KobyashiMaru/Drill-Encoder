@@ -58,7 +58,7 @@ Add the result to [benchmarks](benchmarks.md).
 | `FRAME_TOTAL` is more than 10 ms above the sum of its stages | Something without a stage, often the wait for vsync | Perfetto |
 | Depth `kept` far below 100% although `fail` is low | ARCore does not trust its depth: the phone started to move just now or moves fast | Movement of the phone, [depth](depth.md#which-depth-to-believe) |
 | Depth `old` above 0% | The share of people whose depth was measured more than 1 s ago, so they got none. The phone is still, or ARCore lost track | Movement of the phone, [depth](depth.md#the-phone-has-to-move) |
-| Depth `size` above 0% | The share of people whose distance did not match their size in the picture, so they got none. Something close covers the joints, the phone turns, or neither torso nor legs are visible | The scene, [depth](depth.md#which-depth-to-believe) |
+| Depth `size` above 0% | The share of people whose distance did not match their size in the picture, so they got none. Something close covers the joints, the phone turns, or no part of the body is visible that can be measured | The scene, [depth](depth.md#which-depth-to-believe) |
 | Depth `spread` above 2 m | Joints of one person got depth from somewhere else. `BodyDepth` should prevent it | A bug, not the scene |
 | Depth `spiral` above 30% | Reflective surface, motion blur, keypoints at the body's edge | Scene and distance |
 | Depth `fail` above 15% | No depth near the keypoint | Light, distance (0.5 to 3 m works best). Normal in the first seconds. [Search radius](depth.md) |

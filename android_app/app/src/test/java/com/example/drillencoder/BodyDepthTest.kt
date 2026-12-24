@@ -198,6 +198,32 @@ class BodySizeNormalTest {
     }
 
     @Test
+    fun `with hidden hips the shoulders give the distance`() {
+        assertEquals(3f, Pose().put(5, -0.06f, 0f).put(6, 0.06f, 0f).distance(), 1e-4f)
+    }
+
+    @Test
+    fun `with hidden hips each upper arm gives the distance alone`() {
+        assertEquals(3f, Pose().put(5, 0.1f, 0f).put(7, 0.1f, 0.29f / 3f).distance(), 1e-4f)
+        assertEquals(3f, Pose().put(6, 0.1f, 0f).put(8, 0.1f, 0.29f / 3f).distance(), 1e-4f)
+    }
+
+    @Test
+    fun `from the side the upper arm counts and not the narrow shoulders`() {
+        assertEquals(3f, Pose().put(5, 0f, 0f).put(6, 0.02f, 0f).put(7, 0f, 0.29f / 3f).distance(), 1e-4f)
+        assertEquals(3f, Pose().put(5, 0f, 0f).put(6, 0.12f, 0f).put(7, 0f, 0.02f).distance(), 1e-4f)
+    }
+
+    @Test
+    fun `shoulders and arms do not overrule the torso or a leg`() {
+        // The shoulders alone would say 0.36 m, and the arm 0.29 m
+        val torso = Pose().put(5, -0.5f, 0f).put(6, 0.5f, 0f).put(7, -0.5f, 1f).put(11, -0.04f, 0.11f).put(12, 0.04f, 0.11f)
+        assertEquals(4f, torso.distance(), 1e-4f)
+        val leg = Pose().put(5, -0.5f, 0f).put(6, 0.5f, 0f).put(7, -0.5f, 1f).put(13, 0f, 0f).put(15, 0f, 0.14f)
+        assertEquals(3f, leg.distance(), 1e-4f)
+    }
+
+    @Test
     fun `a child looks about half as far again`() {
         assertEquals(4.4f, Pose().torso(0.30f, 3f).distance(), 1e-3f)
     }
@@ -226,16 +252,38 @@ class BodySizeEdgeTest {
     @Test
     fun `without a visible part there is no distance`() {
         assertEquals(-1f, Pose().distance(), 0f)
-        assertEquals(-1f, Pose().put(5, 0f, 0f).put(6, 0.1f, 0f).put(7, 0f, 0.1f).put(9, 0f, 0.2f).distance(), 0f)
+        // Only the head, one shoulder, the other elbow and the wrists
+        val pose = Pose().put(5, 0f, 0f).put(8, 0f, 0.1f).put(9, 0f, 0.2f).put(10, 0f, 0.2f)
+        for (joint in 0..4) pose.put(joint, 0.01f * joint, -0.1f)
+        assertEquals(-1f, pose.distance(), 0f)
     }
 
     @Test
-    fun `a torso with a hidden hip does not count`() {
-        for (hidden in listOf(5, 6, 11, 12)) {
+    fun `a torso with a hidden corner does not count`() {
+        // Without a hip the shoulders count instead, here 0.1 apart. Without a shoulder nothing is left
+        for ((hidden, meters) in listOf(5 to -1f, 6 to -1f, 11 to 3.6f, 12 to 3.6f)) {
             val pose = Pose().torso(0.44f, 2f)
             pose.scores[hidden] = 0.5f
-            assertEquals("joint $hidden", -1f, pose.distance(), 0f)
+            assertEquals("joint $hidden", meters, pose.distance(), 1e-4f)
         }
+    }
+
+    @Test
+    fun `an uncertain shoulder or elbow does not count`() {
+        assertEquals(-1f, Pose().put(5, 0f, 0f).put(6, 0.12f, 0f, score = 0.5f).distance(), 0f)
+        assertEquals(-1f, Pose().put(5, 0f, 0f).put(7, 0f, 0.1f, score = 0.5f).distance(), 0f)
+        assertEquals(3f, Pose().put(5, 0f, 0f).put(6, 0.12f, 0f, score = 0.51f).distance(), 1e-4f)
+    }
+
+    @Test
+    fun `a shoulder that is not a number does not hide the other arm`() {
+        val pose = Pose().put(5, Float.NaN, 0f).put(6, 0f, 0f).put(7, 0f, 0.1f).put(8, 0f, 0.29f / 3f)
+        assertEquals(3f, pose.distance(), 1e-4f)
+    }
+
+    @Test
+    fun `a leg without length leaves the shoulders to count`() {
+        assertEquals(3f, Pose().put(11, 0f, 0f).put(13, 0f, 0f).put(5, 0f, 0f).put(6, 0.12f, 0f).distance(), 1e-4f)
     }
 
     @Test

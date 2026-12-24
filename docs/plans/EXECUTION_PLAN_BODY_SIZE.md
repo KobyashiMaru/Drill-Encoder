@@ -1,7 +1,9 @@
 # Body-size check: execution plan v1
 
 > **Status (2026-12-24):** approved by the owner on 2026-12-24 ("Build it"), with OQ-1 (a), a threshold of 64, and OQ-2 (a), no
-> distance when neither torso nor legs are visible. S1 and S2 are done. **Next: S3 on a phone** (§7).
+> distance when neither torso nor legs are visible. S3 showed that OQ-2 (a) drops too many people, so on the same day the owner
+> approved OQ-3 (a), shoulders and upper arms ("build the fix"). S1, S2 and that fix are done. S3 is partly done (§8).
+> **Next: the rest of S3 on a phone**, a person at a measured 4 m and the speed.
 > **Branch:** `IPS_improvement_dev` at `8f9bde1`.
 > **Follows:** [Trusted depth](EXECUTION_PLAN_DEPTH_TRUST.md). S3 here also covers its open step S5, a person at a measured
 > distance.
@@ -152,3 +154,43 @@ all 24,888 joints:
 - **Nobody got less than 1.5 m**, so nobody got the distance of the shelf. The largest spread between the joints of one person was
   1.9 m.
 - **Goal 1 is met.** Goals 2 to 4 need a phone (S3).
+
+## 8. Findings on the phone (S3, first recording)
+
+Recorded on 2026-12-24 with the code of S2: 534 pictures, 2.5 minutes. Two people sat one behind the other at a table, each partly
+hidden by the back of a chair, 2.0 to 4.1 m away. Nobody stood at a measured 2 m or 4 m, nobody bent toward the phone, and nothing
+close stood beside them, so those parts are open.
+
+**The reference is the floor.** With the scale of ARCore the carpet tiles have a side of 0.498 to 0.510 m (4 pictures, read by hand).
+If they are the usual 50 cm, the scale is right to about 2%. The legs of the chairs then give the true distance in every picture.
+
+| Rule | Both people have a distance | Person in front | Person behind | More than 0.8 m off |
+| --- | --- | --- | --- | --- |
+| Before (128, no check) | 574 of 918 = 63% | 66% | 59% | 32 |
+| **S2 (64 with the check)** | 329 of 918 = **36%** | 63% | **10%** | 7 |
+| **S2, and shoulders and upper arms count when nothing else is visible** | 643 of 918 = 70% | 71% | 69% | 25 |
+
+- **The distances are right for the person in front.** The median is 6 to 16 cm short in each step, and the reference is the middle of
+  the chair, not the back that the phone sees. 7 of 338 are more than 0.5 m off, 5 of them in the first seconds.
+- **OQ-2 (a) was the wrong choice for people who sit or stand behind something.** The hips are hidden, so the check is not possible and
+  a right distance is dropped. All 41 distances dropped for the person in front for this reason were right to 0.5 m. §5 expected a cost of 8%,
+  because the older recordings hardly had anybody hidden this way.
+- **64 instead of 128 brings nothing at 2 to 3 m** and some errors in the first seconds. Its gain is at 4 to 5 m.
+- **The errors of the person behind** are mostly joints that landed on the person in front (21 of the 30 that can be compared). 2.9 m
+  instead of 3.7 m passes any check by size.
+
+**OQ-3. What if neither torso, thigh nor shin is visible, but the shoulders or an upper arm are?**
+
+- (a) **Use the shoulders (36 cm) and the upper arms (29 cm) for the check.** On all recordings no group gets fewer distances: 2 to 3 m 73% to
+  76%, above 4 m the same, this one 36% to 70%. The arms are a rougher measure: 0.90 to 1.55 times the true distance (5th to 95th
+  percentile), torso and legs 0.76 to 1.26.
+- (b) **Keep the rule.** Fine for a drill with the whole body in view, but a person behind a chair or a table gets no distance.
+
+*Recommendation: (a).*
+
+**Result of OQ-3 (a).** The real Kotlin code ran on all 2,620 people of the five recordings and gave the same result as the
+calculation for all 44,540 joints. At 2 to 3 m 76% have a distance, at 4 to 5 m 56%, over 5 m 11%, and 0 of 449 are off (§2). In the
+recording above it is 71% for the person in front, with 2 of 317 more than 0.5 m off, and 69% for the person behind, with 42 of 325.
+Most of those 42 seem to be [TD-28](../tech_debt.md), and some are from the first seconds.
+
+The speed is not measured yet.
