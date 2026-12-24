@@ -1,6 +1,6 @@
 # Project Roadmap & Progress
 
-## 📍 Current Focus (Last Update: 2026-12-23)
+## 📍 Current Focus (Last Update: 2026-12-24)
 
 - **Goal reached: at least 15 inferences per second (IPS) on a Pixel 8.** ToF mode gives 24 to 30 from a cool start and about 17
   after 10 minutes, up from about 3. The model runs on the GPU, and the next picture is prepared meanwhile
@@ -9,6 +9,8 @@
 - **Below the goal:** the 2D mode, with 11 to 14 on a hot phone. It works in sequence and waits for its rebuild as Pure-Vision.
 - **3D distances that were far off are no longer shown.** The app drops depth that does not fit the body or is more than 1 s old
   ([plan](docs/plans/EXECUTION_PLAN_DEPTH_TRUST.md)). A person at a measured distance is not checked yet.
+- **In progress:** a lower threshold and a [check with the size of the body](docs/plans/EXECUTION_PLAN_BODY_SIZE.md), for
+  more distances at 4 to 5 m and none from objects close to the phone.
 - **Hardly any 3D on a Pixel 8 in normal use.** ARCore needs a phone that moves slowly. On a stand there is none. Drills
   filmed from a stand need a phone with a depth sensor, or Pure-Vision ([TD-21](docs/tech_debt.md)).
 - **Open on a phone:** the [checks of the depth range](docs/plans/EXECUTION_PLAN_DEPTH_FIXES.md), and which of the four models is

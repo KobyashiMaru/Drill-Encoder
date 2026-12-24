@@ -81,6 +81,34 @@ the camera's position, and its timestamp stays the same. On a stand it was the s
 still there was none new for 20 s. A person who moves then would get the distance of what was there before, so the app
 drops depth that is more than 1 s old. **On a Pixel 8 there is no 3D while the phone is still**, so none on a stand.
 
+### When ARCore trusts its depth
+
+The Pixel 8 has no LiDAR and no time-of-flight sensor: its camera system lists no `DEPTH_OUTPUT` capability. So ARCore
+compares pictures from different places. This works only while those pictures differ enough, but not too much. Share of the depth
+pixels rated 128 or more, in one room, from pictures with new depth (269 pictures, 2026-12-24):
+
+| Condition | Good | Bad |
+| --- | --- | --- |
+| Phone turns | below 20° per second: 38 to 40% | 20 to 35°: 6%. Above 35°: 2% |
+| Phone moves | 4 to 14 cm per second: 39 to 41% | below 2 cm: 19%. Above 25 cm: 2% |
+| Surface at 1.5 to 2.5 m | with structure: 65% | plain, such as a wall or a dark shirt: 31 to 37% |
+| Time since the first depth | after 12 s: 38 to 51% | first 3 s: 17% (6 pictures) |
+
+Fast turns did the same in front of a flat screen on a desk: from 53 to 59% down to 13 to 16%. A person who moves did not lower
+the ratings: 52% around the person, as with a person who sat still. The conditions are not fully independent, because a phone that
+moves fast mostly turns fast too.
+
+Two things that do not help or hurt (2026-12-24):
+
+- **Two cameras are not possible.** ARCore 1.52 offers 9 camera setups on a Pixel 8, none of them with two cameras
+  ([StereoCameraUsage](https://developers.google.com/ar/reference/java/com/google/ar/core/CameraConfig.StereoCameraUsage)) or with a
+  depth sensor.
+- **The pose model does not lower the ratings.** In front of a desk ARCore trusted 58% of its depth with the model running, and 53%
+  and 62% in the steps before and after without it. The rate of new depth images did not drop either.
+
+A good rating is no guarantee. On a laptop of known size the screen was right to 1 cm, but the pixels of the keyboard rated 128
+or more were about 11 cm too far away, at 0.6 m.
+
 ## Startup
 
 ARCore needs a moment, and movement, before it gives valid depth. `Warmup.isDone` looks at five

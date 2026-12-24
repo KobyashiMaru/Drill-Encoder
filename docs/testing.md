@@ -34,7 +34,7 @@ In `android_app/app/src/test/`. The gate runs them.
 | --- | --- | --- |
 | `PoseDecoder` | 11 | 14 |
 | `DepthSampler` | 14 | 14 |
-| `BodyDepth` | 9 | 12 |
+| `BodyDepth` | 15 | 20 |
 | `BodyMeasureEngine` | 22 | 20 |
 | `PipelineProfiler` | 11 | 10 |
 | `Rotation`: choice of rotation | 10 | 9 |

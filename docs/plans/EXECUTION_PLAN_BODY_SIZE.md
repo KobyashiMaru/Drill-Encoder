@@ -1,0 +1,137 @@
+# Body-size check: execution plan v1
+
+> **Status (2026-12-24):** approved by the owner on 2026-12-24 ("Build it"), with OQ-1 (a), a threshold of 64, and OQ-2 (a), no
+> distance when neither torso nor legs are visible. S1 is done. **Next: S2, then S3 on a phone.**
+> **Branch:** `IPS_improvement_dev` at `8f9bde1`.
+> **Follows:** [Trusted depth](EXECUTION_PLAN_DEPTH_TRUST.md). S3 here also covers its open step S5, a person at a measured
+> distance.
+
+## 1. Goal
+
+More people get a distance at 4 to 5 m, and nobody gets the distance of an object that is much closer to the phone.
+
+Done when:
+
+1. The finished code gives the numbers of §3 on the same recordings: at 4 to 5 m at least 50% of the people have a distance
+   (today 22%), and at 2 to 3 m not fewer than today (71%).
+2. On a phone, a person at a measured 2 m and 4 m is shown within 0.2 m and 0.4 m.
+3. On a phone, a person behind or beside a close object never gets the distance of that object, also while the phone turns.
+4. The gate and the device check pass, and ToF mode stays above 24 IPS with `yolov11n-640` from a cool start.
+
+## 2. Evidence
+
+Recorded on a Pixel 8 with a separate copy of the app, as in the last plan. One person counts once per picture, and only depth
+that is at most 1 s old counts. The recordings show people, so they are not in the repository.
+
+| Recordings | People | Distance by body size |
+| --- | --- | --- |
+| The three of the last plan, 2026-12-23. Mostly one sitting person in one room | 322 | 2 to 3 m |
+| New, 2026-12-24. An event, seen past a wooden shelf close to the phone | 886 | 4 to 7 m |
+
+"Off" means that the distance differs by more than 30% from what the size of the torso in the picture suggests (44 cm from
+shoulders to hips). That judge is itself only good to about 15%, and it needs a visible torso, so "off" counts fewer people.
+
+### 128 is too strict beyond 3 m
+
+| Rule | 2 to 3 m: have a distance | off | 4 to 5 m: have a distance | off |
+| --- | --- | --- | --- | --- |
+| **128, 3 joints (today)** | 71% | 2 of 214 | 22% | 3 of 64 |
+| 64, 3 joints | 79% | 7 of 236 | 58% | 8 of 170 |
+
+At 4 to 5 m, 64 gives more than twice as many people a distance, and the share that is off stays at 5%. A higher value makes it
+worse there: with 192 only 4% have a distance, and 27% of those are off.
+
+### No threshold catches joints that land on something close
+
+In the new recording 40 people would get less than 1.5 m with a threshold of 64, although most of them stand 4 to 7 m away. Their
+joints lie on the shelf. The pictures show two reasons: the edge of the shelf hides a part of the person, or the phone turned and the
+skeleton, which is about 100 ms old, landed beside the person ([TD-27](../tech_debt.md)). 32 of the 40 come from the step in which the
+phone moved fast.
+
+ARCore rates the shelf very well, because it is close and has structure. The rule only asks whether the joints agree with each other,
+and on a shelf they do. So beyond 5 m today's rule is wrong for 17 of 28 people.
+
+The size of the body in the picture needs no depth, so it can tell a shelf at 0.9 m from a person at 6 m.
+
+### What was ruled out
+
+- **A rule for the whole picture** ("at least 20% of the pixels are trusted"). It was the best one on the old recordings. On the new
+  one 17% are off at 4 to 5 m, because the shelf alone makes a picture look good.
+- **Two cameras.** ARCore 1.52 offers 9 camera setups on this phone, none with two cameras and none with a depth sensor.
+- **The load of the pose model.** ARCore trusted 58% of its depth with the model running, and 53% and 62% in the steps before and
+  after without it.
+- **Depth Anything 3 as the judge.** It is within 5 cm at 0.6 to 0.7 m, measured on a laptop of known size. Beyond 4 m it placed
+  the same person anywhere from 4.5 to 6.2 m. It was used only for comparison on a Mac. Its license forbids commercial use
+  (CC BY-NC 4.0), so it is not a part of this plan.
+
+## 3. The change
+
+1. A joint counts as trusted from a rating of **64**, not 128. At least 3 trusted joints, 1 m reach and 1 s age stay.
+2. **The body-size check.** The torso (44 cm), each thigh and each shin (42 cm) give a distance from their length in the picture. The
+   shortest of these distances counts, because a part that points at the camera looks shorter and so farther away, never closer.
+   When ARCore's distance of the body is below 0.5 or above 1.5 times that, the person has no depth.
+
+```text
+distance by size = real length / length in the picture, with (x / fx, y / fy) for each end
+```
+
+The same rule, calculated on all recordings of §2:
+
+| Rule | 2 to 3 m: have a distance | off | 4 to 5 m: have a distance | off | over 5 m: have a distance | off |
+| --- | --- | --- | --- | --- | --- | --- |
+| Today | 71% | 2 of 214 | 22% | 3 of 64 | 5% | 17 of 28 |
+| 64 without the check | 79% | 7 of 236 | 58% | 8 of 170 | 15% | 24 of 81 |
+| **64 with the check** | 73% | 1 of 230 | **56%** | **0 of 162** | 11% | 1 of 58 |
+
+The limits are loose on purpose. A child with a torso of 30 cm looks 1.5 times as far away as it is, which gives a ratio of 0.68, and
+that passes. Torso, thighs and shins all have to point more than about 60° at the camera before a right distance is dropped.
+
+| Step | Change | Done when |
+| --- | --- | --- |
+| S1 | A pure function in `BodyDepth` for the distance by size, not used yet. Parts count when both ends have a score above 0.5. | Tests: each part alone, the shortest distance wins, a part of length 0, low scores, nothing visible |
+| S2 | `TRUSTED_RATING` 64, and `measurePerson` drops a person who fails the check. The profiler line gets `size=NN%`, the share of people dropped by it. | Tests: the shelf (17 joints rated 255 at 0.9 m, body at 6.4 m) gives no depth, a child at 3 m keeps it, both limits. The real Kotlin code gives the table above on the recordings |
+| S3 | On the phone, moving slowly: a person at a measured 2 m and 4 m, partly behind a chair or a table, beside one while the phone turns, and bending toward the phone. Then speed from the same battery temperature as the baseline. | Rows in [benchmarks](../benchmarks.md) and a result here, or recorded as not checked |
+
+S1 and S2 are one commit each, with tests and docs (`depth.md`, `profiling.md`). S3 is a third commit with the results. No new
+dependency, and no push.
+
+## 4. Blast radius
+
+- **Files:** `BodyDepth.kt`, `BodyMeasureEngine.kt`, `PipelineProfiler.kt`, their tests, docs. `device_check.py` stays as it is,
+  because `size=` comes at the end of the line that it reads.
+- **Contracts:** none change. `get3DJointPosition` still returns `{x, y, z}` or `null`, and a joint without depth keeps `(0, 0, 0)`
+  ([TD-3](../tech_debt.md)).
+- **Speed:** a few square roots per person. The focal length is already read for each joint and is kept in a field, so there is no
+  new allocation. `DEPTH_FUSE` should not change by more than 1 ms.
+- **Undo:** revert the commit of S2. Nothing is stored.
+
+## 5. Open questions
+
+**OQ-1. Which threshold?**
+
+- (a) **64.** It was on the list before the new recording was made, so that recording is a fair test of it.
+- (b) **32.** With the check it gives 76% at 2 to 3 m and 64% at 4 to 5 m, with 2 of 238 and 0 of 186 off. It was tried only after
+  seeing the data, and it relies more on the check, which is new.
+- (c) **128 with the check.** The safest step: only wrong distances go away. At 4 to 5 m it stays at 21%.
+
+*Recommendation: (a). S3 can show whether (b) is worth another step.*
+
+**OQ-2. What if neither torso, thigh nor shin is visible?** That is 8% of the people in the old recordings and 1% in the new one.
+
+- (a) **No distance.** The check is not possible. This costs 12 of 248 people at 2 to 3 m, 1 of them with a wrong distance.
+- (b) **Keep the distance without the check.** It gives 77% instead of 73% at 2 to 3 m, but a close object goes unnoticed.
+
+*Recommendation: (a). It keeps the rule "a distance that fits, or none", and a drill without a visible torso or leg cannot be
+scored anyway.*
+
+## 6. Not covered
+
+- **The errors are judged by nearly the same measure as the check uses.** So "0 of 162" is partly built in. The pictures confirm
+  that the dropped people were measured on the shelf. That the kept distances are right is only shown by S3.
+- **The late skeleton itself (TD-27).** The check drops a person whose skeleton landed on something much closer or farther away. A
+  skeleton that landed on something at a similar distance still goes unnoticed.
+- **How sure the gain is.** The numbers at 4 to 5 m come from one phone and one scene of about 2.5 minutes with a few people.
+- **At 2 to 3 m little changes** (71% to 73%). The gain is in distance and in safety, not close up.
+- **Beyond 5 m** few people get a distance. 2 to 4 m stays the range for drills.
+- **Lying down with the head or the feet toward the phone.** Torso and legs all look short, so a right distance can be dropped.
+- **No 3D while the phone is still** ([TD-21](../tech_debt.md)), and hardly any while it turns fast. This plan does not change that.

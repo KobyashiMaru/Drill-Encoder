@@ -2,6 +2,7 @@ package com.example.drillencoder
 
 import java.util.Arrays
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
  * Tells which depths of one person can be right. Free of Android, so that its tests run on the JVM.
@@ -45,6 +46,39 @@ class BodyDepth {
     fun fits(depth: Float, bodyDistance: Float) =
         depth > 0f && bodyDistance > 0f && abs(depth - bodyDistance) <= MAX_REACH
 
+    /**
+     * The distance of a body by its size in the picture. It is rough, but it needs no depth, so it can tell a person
+     * from a close object that covers the joints. The torso, the thighs and the shins each give a distance, and the
+     * shortest one counts: a part that points at the camera looks shorter and so farther away, never closer.
+     * @param x      Where each joint is, in pixels divided by the focal length. The order is the one of COCO
+     * @param y      The same for the other axis
+     * @param scores How sure the model is about each joint
+     * @param count  How many joints there are. The arrays can be longer
+     * @return Meters, or -1 when neither the torso nor a thigh nor a shin is visible
+     */
+    fun distanceBySize(x: FloatArray, y: FloatArray, scores: FloatArray, count: Int): Float {
+        if (count <= RIGHT_ANKLE) return -1f
+        // The closer the body, the larger its parts look for their real size
+        var largest = 0f
+        if (scores[LEFT_SHOULDER] > MIN_PART_SCORE && scores[RIGHT_SHOULDER] > MIN_PART_SCORE &&
+            scores[LEFT_HIP] > MIN_PART_SCORE && scores[RIGHT_HIP] > MIN_PART_SCORE) {
+            val size = length(
+                (x[LEFT_SHOULDER] + x[RIGHT_SHOULDER] - x[LEFT_HIP] - x[RIGHT_HIP]) / 2f,
+                (y[LEFT_SHOULDER] + y[RIGHT_SHOULDER] - y[LEFT_HIP] - y[RIGHT_HIP]) / 2f) / TORSO
+            if (size > largest) largest = size
+        }
+        // The left and the right side: hip to knee, then knee to ankle
+        for (from in LEFT_HIP..RIGHT_KNEE) {
+            val to = from + 2
+            if (scores[from] <= MIN_PART_SCORE || scores[to] <= MIN_PART_SCORE) continue
+            val size = length(x[from] - x[to], y[from] - y[to]) / LEG_PART
+            if (size > largest) largest = size
+        }
+        return if (largest > 0f) 1f / largest else -1f
+    }
+
+    private fun length(x: Float, y: Float) = sqrt(x * x + y * y)
+
     companion object {
         /** Google's suggestion for the lowest rating to use, see docs/depth.md. */
         const val TRUSTED_RATING = 128
@@ -57,5 +91,23 @@ class BodyDepth {
 
         /** One second. While the phone moves, depth is about 0.1 s old. */
         const val MAX_AGE_NS = 1_000_000_000L
+
+        /** Meters from the middle of the shoulders to the middle of the hips, as the pose model marks them on an adult. */
+        const val TORSO = 0.44f
+
+        /** Meters from hip to knee, and about the same from knee to ankle. */
+        const val LEG_PART = 0.42f
+
+        /** Joints below this score are too uncertain to measure a length with. */
+        const val MIN_PART_SCORE = 0.5f
+
+        // Places in the list of joints. Each left one is followed by its right one, and hips, knees and ankles follow
+        // each other
+        private const val LEFT_SHOULDER = 5
+        private const val RIGHT_SHOULDER = 6
+        private const val LEFT_HIP = 11
+        private const val RIGHT_HIP = 12
+        private const val RIGHT_KNEE = 14
+        private const val RIGHT_ANKLE = 16
     }
 }
