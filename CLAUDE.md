@@ -9,6 +9,9 @@ This file is a map. Open the doc that the task needs.
 
 ## What holds everywhere
 
+- **The goal decides**: the camera watches people drill, and the app tells them about their pose and angles. Good information in 80%
+  of the cases is enough, 60% is somewhat acceptable ([goal and quality bar](ROADMAP.md#goal-and-quality-bar)). A plan names
+  the information it makes better, and measures it against this bar.
 - **Downstream contracts stay stable**: `Person` / `Keypoint`, the `{x, y, z}` array or `null` from
   `BodyMeasureEngine.get3DJointPosition`, `x3d` / `y3d` / `z3d`, and the intent extras from
   `StartActivity` to `MainActivity`. Later features build on them, so a change needs the owner's
@@ -36,6 +39,7 @@ This file is a map. Open the doc that the task needs.
   unit test checks, and lists what it could not run.
 - `python3 scripts/device_check.py`: runs the component tests and the app on a simulated Pixel 8. With `--phone`, on a connected one.
 - `python3 scripts/profile_summary.py <logcat file>`: stage timings as a table.
+- `python3 scripts/model_bench.py NAME`: the benchmark that every new or updated model goes through first.
 - In `android_app/`, `./gradlew installDebug` installs on a phone. It needs `JAVA_HOME`; without one, use
   `/Applications/Android Studio.app/Contents/jbr/Contents/Home`.
 
@@ -45,10 +49,13 @@ This file is a map. Open the doc that the task needs.
 | --- | --- |
 | Find a file, a thread or a coordinate space | [docs/architecture.md](docs/architecture.md) |
 | Model, delegates, keypoint decoding | [docs/inference.md](docs/inference.md) |
+| A new or updated model: does it fit? | [docs/model_benchmark.md](docs/model_benchmark.md) |
 | 3D positions, depth gaps, warmup | [docs/depth.md](docs/depth.md) |
+| Joint angles: how exact, and what helps | [docs/joint_angles.md](docs/joint_angles.md) |
 | Preview, skeleton, rotation | [docs/rendering.md](docs/rendering.md) |
 | Speed (IPS) | [docs/profiling.md](docs/profiling.md), [docs/benchmarks.md](docs/benchmarks.md) |
 | Tests, and what needs a phone | [docs/testing.md](docs/testing.md) |
+| Real drills to test with (a small set for now, more as the project matures) | [docs/testing.md](docs/testing.md#drill-test-set) |
 | Plans and commits | [docs/workflow.md](docs/workflow.md) |
 | Known gaps, before you call something a new bug | [docs/tech_debt.md](docs/tech_debt.md) |
 | Current status and next step | [ROADMAP.md](ROADMAP.md) |

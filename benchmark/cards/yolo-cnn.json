@@ -1,0 +1,7 @@
+{
+ "about": "YOLO26n for the joints too, with the CNN over 27 pictures",
+ "joints": "yolov26n-640.tflite",
+ "angles": "tcn.tflite",
+ "licence": "Joints: AGPL-3.0, a closed app needs a licence from Ultralytics. Angles: our own",
+ "phone_name": "yolo+cnn"
+}

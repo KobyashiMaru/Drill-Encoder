@@ -1,0 +1,7 @@
+{
+ "about": "Small HRNet (Lite-HRNet-30) with the first transformer",
+ "joints": "lite30c.tflite",
+ "angles": "trans.tflite",
+ "licence": "Joints: unclear. The code of the project is Apache-2.0, the weights have no licence text. Angles: our own",
+ "phone_name": "lite30+trans"
+}

@@ -1,0 +1,1331 @@
+{
+ "version": 1,
+ "date": "2026-12-28",
+ "files": {
+  "lite30c.tflite": "8ce9405b7ca172822faf6dad369a74f87d8a1a551ca6872449ff5ce54e1d23fe",
+  "trans.tflite": "3a3176c5b5d692bd9f008fe36b95f1c46c03f0b1a1eab17dcdd07ed88a92abdb"
+ },
+ "solution": "j8ce9405b7c+a3a3176c5b5",
+ "megabytes": 9,
+ "against_reference": {
+  "Real athletes": [
+   -4.5,
+   -6.1,
+   -2.8
+  ],
+  "Hips, knees": [
+   -14.0,
+   -16.5,
+   -11.5
+  ],
+  "Bent": [
+   -22.9,
+   -26.4,
+   -19.4
+  ],
+  "Known drill": [
+   -5.9,
+   -7.2,
+   -4.6
+  ],
+  "Bad light": [
+   -6.5,
+   -8.3,
+   -4.6
+  ],
+  "From above": [
+   -12.7,
+   -15.2,
+   -10.2
+  ]
+ },
+ "phone": {
+  "round": "f5",
+  "power_from": "cable",
+  "hardware": "GPU",
+  "ips_first": 23.9,
+  "ips_mean": 24.5,
+  "ips_last": 24.8,
+  "ips_lowest_30s": 22.7,
+  "delay_ms": [
+   73,
+   98
+  ],
+  "watts": 4.4,
+  "memory_mb": 382,
+  "battery_c": [
+   31.9,
+   34.8
+  ],
+  "skin_c": [
+   33.0,
+   40.6
+  ],
+  "thermal_status": 1
+ },
+ "accuracy": {
+  "N0 | day | all": {
+   "within10": [
+    49.2,
+    47.0,
+    51.4
+   ],
+   "shown": [
+    33.1,
+    30.2,
+    35.8
+   ],
+   "shown_good": [
+    69.1,
+    65.8,
+    72.1
+   ],
+   "clips": 180
+  },
+  "N0 | day | hips, knees": {
+   "within10": [
+    49.2,
+    45.9,
+    52.5
+   ],
+   "shown": [
+    36.7,
+    32.9,
+    40.3
+   ],
+   "shown_good": [
+    72.3,
+    68.9,
+    75.6
+   ],
+   "clips": 180
+  },
+  "N0 | day | bent hips, knees": {
+   "within10": [
+    27.1,
+    23.5,
+    30.5
+   ],
+   "shown": [
+    11.0,
+    8.9,
+    13.0
+   ],
+   "shown_good": [
+    9.6,
+    6.1,
+    14.1
+   ],
+   "clips": 180
+  },
+  "N0 | day, side or 45 | all": {
+   "within10": [
+    52.5,
+    49.8,
+    55.2
+   ],
+   "shown": [
+    35.2,
+    31.5,
+    39.2
+   ],
+   "shown_good": [
+    69.7,
+    65.7,
+    73.8
+   ],
+   "clips": 108
+  },
+  "N0 | day, side or 45 | hips, knees": {
+   "within10": [
+    57.8,
+    53.8,
+    61.7
+   ],
+   "shown": [
+    41.9,
+    37.3,
+    46.9
+   ],
+   "shown_good": [
+    76.4,
+    72.5,
+    79.9
+   ],
+   "clips": 108
+  },
+  "N0 | day, side or 45 | bent hips, knees": {
+   "within10": [
+    38.8,
+    34.9,
+    42.7
+   ],
+   "shown": [
+    11.7,
+    9.0,
+    14.7
+   ],
+   "shown_good": [
+    13.5,
+    8.1,
+    20.3
+   ],
+   "clips": 108
+  },
+  "N0 | day, front or back | all": {
+   "within10": [
+    44.2,
+    40.7,
+    48.1
+   ],
+   "shown": [
+    30.0,
+    26.6,
+    33.9
+   ],
+   "shown_good": [
+    68.1,
+    63.5,
+    72.5
+   ],
+   "clips": 72
+  },
+  "N0 | day, front or back | hips, knees": {
+   "within10": [
+    36.3,
+    31.3,
+    41.8
+   ],
+   "shown": [
+    29.0,
+    24.6,
+    33.7
+   ],
+   "shown_good": [
+    63.3,
+    56.5,
+    69.4
+   ],
+   "clips": 72
+  },
+  "N0 | day, front or back | bent hips, knees": {
+   "within10": [
+    9.7,
+    6.8,
+    12.8
+   ],
+   "shown": [
+    9.9,
+    7.1,
+    13.1
+   ],
+   "shown_good": [
+    2.6,
+    0.9,
+    5.1
+   ],
+   "clips": 72
+  },
+  "N0 | rain, mist, night | all": {
+   "within10": [
+    44.1,
+    41.9,
+    46.4
+   ],
+   "shown": [
+    30.8,
+    28.1,
+    33.6
+   ],
+   "shown_good": [
+    63.0,
+    59.4,
+    66.4
+   ],
+   "clips": 180
+  },
+  "N0 | rain, mist, night | hips, knees": {
+   "within10": [
+    43.1,
+    40.0,
+    46.3
+   ],
+   "shown": [
+    35.1,
+    31.8,
+    38.7
+   ],
+   "shown_good": [
+    64.3,
+    60.1,
+    68.3
+   ],
+   "clips": 180
+  },
+  "N0 | rain, mist, night | bent hips, knees": {
+   "within10": [
+    19.2,
+    16.6,
+    21.8
+   ],
+   "shown": [
+    14.0,
+    11.7,
+    16.5
+   ],
+   "shown_good": [
+    4.7,
+    2.5,
+    7.4
+   ],
+   "clips": 180
+  },
+  "N0 | day, steep | all": {
+   "within10": [
+    42.7,
+    40.1,
+    45.6
+   ],
+   "shown": [
+    20.2,
+    18.0,
+    22.7
+   ],
+   "shown_good": [
+    63.7,
+    58.0,
+    69.0
+   ],
+   "clips": 90
+  },
+  "N0 | day, steep | hips, knees": {
+   "within10": [
+    47.0,
+    42.9,
+    51.5
+   ],
+   "shown": [
+    26.3,
+    22.6,
+    30.4
+   ],
+   "shown_good": [
+    69.6,
+    63.1,
+    75.9
+   ],
+   "clips": 90
+  },
+  "N0 | day, steep | bent hips, knees": {
+   "within10": [
+    29.7,
+    25.4,
+    34.2
+   ],
+   "shown": [
+    6.7,
+    4.4,
+    9.4
+   ],
+   "shown_good": [
+    0.5,
+    0.0,
+    1.4
+   ],
+   "clips": 90
+  },
+  "N0 | rain, mist, night, steep | all": {
+   "within10": [
+    28.8,
+    25.2,
+    32.6
+   ],
+   "shown": [
+    16.0,
+    13.2,
+    18.8
+   ],
+   "shown_good": [
+    57.4,
+    52.1,
+    62.9
+   ],
+   "clips": 90
+  },
+  "N0 | rain, mist, night, steep | hips, knees": {
+   "within10": [
+    34.1,
+    29.4,
+    39.0
+   ],
+   "shown": [
+    22.8,
+    18.6,
+    27.1
+   ],
+   "shown_good": [
+    62.4,
+    56.9,
+    67.7
+   ],
+   "clips": 90
+  },
+  "N0 | rain, mist, night, steep | bent hips, knees": {
+   "within10": [
+    17.4,
+    13.6,
+    21.5
+   ],
+   "shown": [
+    10.8,
+    7.6,
+    14.8
+   ],
+   "shown_good": [
+    0.3,
+    0.0,
+    0.8
+   ],
+   "clips": 90
+  },
+  "N0 | light: backlight | all": {
+   "within10": [
+    42.8,
+    38.2,
+    47.7
+   ],
+   "shown": [
+    33.5,
+    27.3,
+    40.7
+   ],
+   "shown_good": [
+    63.6,
+    56.2,
+    71.8
+   ],
+   "clips": 30
+  },
+  "N0 | light: backlight | hips, knees": {
+   "within10": [
+    45.3,
+    37.0,
+    53.7
+   ],
+   "shown": [
+    36.8,
+    27.9,
+    45.6
+   ],
+   "shown_good": [
+    68.3,
+    56.0,
+    78.0
+   ],
+   "clips": 30
+  },
+  "N0 | light: backlight | bent hips, knees": {
+   "within10": [
+    21.8,
+    14.3,
+    29.6
+   ],
+   "shown": [
+    14.1,
+    8.5,
+    20.5
+   ],
+   "shown_good": [
+    3.5,
+    1.6,
+    7.1
+   ],
+   "clips": 30
+  },
+  "N0 | light: low sun | all": {
+   "within10": [
+    49.4,
+    45.3,
+    53.8
+   ],
+   "shown": [
+    37.9,
+    31.2,
+    45.5
+   ],
+   "shown_good": [
+    66.2,
+    59.5,
+    72.3
+   ],
+   "clips": 30
+  },
+  "N0 | light: low sun | hips, knees": {
+   "within10": [
+    48.8,
+    40.6,
+    57.7
+   ],
+   "shown": [
+    42.0,
+    33.6,
+    52.0
+   ],
+   "shown_good": [
+    68.9,
+    60.4,
+    75.7
+   ],
+   "clips": 30
+  },
+  "N0 | light: low sun | bent hips, knees": {
+   "within10": [
+    24.4,
+    16.5,
+    34.4
+   ],
+   "shown": [
+    15.3,
+    9.6,
+    22.0
+   ],
+   "shown_good": [
+    4.3,
+    0.5,
+    10.3
+   ],
+   "clips": 30
+  },
+  "N0 | light: mist | all": {
+   "within10": [
+    48.6,
+    42.7,
+    54.0
+   ],
+   "shown": [
+    32.6,
+    25.5,
+    40.1
+   ],
+   "shown_good": [
+    68.3,
+    60.2,
+    74.4
+   ],
+   "clips": 30
+  },
+  "N0 | light: mist | hips, knees": {
+   "within10": [
+    49.6,
+    42.2,
+    57.1
+   ],
+   "shown": [
+    36.4,
+    27.9,
+    45.6
+   ],
+   "shown_good": [
+    70.6,
+    62.8,
+    76.3
+   ],
+   "clips": 30
+  },
+  "N0 | light: mist | bent hips, knees": {
+   "within10": [
+    28.0,
+    20.4,
+    35.8
+   ],
+   "shown": [
+    11.2,
+    6.5,
+    17.4
+   ],
+   "shown_good": [
+    8.6,
+    3.0,
+    18.7
+   ],
+   "clips": 30
+  },
+  "N0 | light: night | all": {
+   "within10": [
+    40.5,
+    34.6,
+    46.7
+   ],
+   "shown": [
+    30.8,
+    24.5,
+    37.1
+   ],
+   "shown_good": [
+    60.0,
+    50.5,
+    67.6
+   ],
+   "clips": 30
+  },
+  "N0 | light: night | hips, knees": {
+   "within10": [
+    40.1,
+    32.5,
+    47.9
+   ],
+   "shown": [
+    35.1,
+    26.7,
+    42.9
+   ],
+   "shown_good": [
+    62.9,
+    54.7,
+    69.7
+   ],
+   "clips": 30
+  },
+  "N0 | light: night | bent hips, knees": {
+   "within10": [
+    13.7,
+    9.1,
+    18.9
+   ],
+   "shown": [
+    13.4,
+    8.2,
+    19.6
+   ],
+   "shown_good": [
+    1.1,
+    0.0,
+    3.0
+   ],
+   "clips": 30
+  },
+  "N0 | light: night mist | all": {
+   "within10": [
+    40.6,
+    35.5,
+    45.6
+   ],
+   "shown": [
+    30.8,
+    25.1,
+    36.3
+   ],
+   "shown_good": [
+    57.1,
+    48.1,
+    65.1
+   ],
+   "clips": 30
+  },
+  "N0 | light: night mist | hips, knees": {
+   "within10": [
+    38.6,
+    32.2,
+    45.2
+   ],
+   "shown": [
+    32.7,
+    25.0,
+    40.2
+   ],
+   "shown_good": [
+    64.0,
+    56.5,
+    70.7
+   ],
+   "clips": 30
+  },
+  "N0 | light: night mist | bent hips, knees": {
+   "within10": [
+    12.7,
+    9.0,
+    16.7
+   ],
+   "shown": [
+    13.0,
+    8.3,
+    18.6
+   ],
+   "shown_good": [
+    1.6,
+    0.3,
+    3.5
+   ],
+   "clips": 30
+  },
+  "N0 | light: night rain | all": {
+   "within10": [
+    38.6,
+    34.0,
+    44.1
+   ],
+   "shown": [
+    26.4,
+    21.5,
+    32.3
+   ],
+   "shown_good": [
+    50.1,
+    40.9,
+    58.9
+   ],
+   "clips": 30
+  },
+  "N0 | light: night rain | hips, knees": {
+   "within10": [
+    36.6,
+    30.2,
+    44.3
+   ],
+   "shown": [
+    36.5,
+    29.5,
+    44.6
+   ],
+   "shown_good": [
+    48.1,
+    35.3,
+    59.6
+   ],
+   "clips": 30
+  },
+  "N0 | light: night rain | bent hips, knees": {
+   "within10": [
+    11.4,
+    6.9,
+    16.0
+   ],
+   "shown": [
+    25.0,
+    18.0,
+    32.3
+   ],
+   "shown_good": [
+    2.4,
+    0.0,
+    6.5
+   ],
+   "clips": 30
+  },
+  "N0 | light: normal | all": {
+   "within10": [
+    53.9,
+    49.2,
+    58.5
+   ],
+   "shown": [
+    33.9,
+    28.2,
+    40.0
+   ],
+   "shown_good": [
+    73.6,
+    69.0,
+    78.4
+   ],
+   "clips": 40
+  },
+  "N0 | light: normal | hips, knees": {
+   "within10": [
+    53.1,
+    46.2,
+    59.8
+   ],
+   "shown": [
+    35.9,
+    28.7,
+    43.5
+   ],
+   "shown_good": [
+    77.5,
+    72.0,
+    82.8
+   ],
+   "clips": 40
+  },
+  "N0 | light: normal | bent hips, knees": {
+   "within10": [
+    33.6,
+    26.2,
+    41.7
+   ],
+   "shown": [
+    5.8,
+    3.6,
+    8.5
+   ],
+   "shown_good": [
+    22.1,
+    6.4,
+    38.5
+   ],
+   "clips": 40
+  },
+  "N0 | light: overcast | all": {
+   "within10": [
+    46.6,
+    41.2,
+    51.7
+   ],
+   "shown": [
+    31.6,
+    24.8,
+    38.6
+   ],
+   "shown_good": [
+    67.7,
+    59.1,
+    74.5
+   ],
+   "clips": 30
+  },
+  "N0 | light: overcast | hips, knees": {
+   "within10": [
+    47.8,
+    39.6,
+    56.3
+   ],
+   "shown": [
+    37.8,
+    28.8,
+    46.1
+   ],
+   "shown_good": [
+    69.0,
+    59.5,
+    77.4
+   ],
+   "clips": 30
+  },
+  "N0 | light: overcast | bent hips, knees": {
+   "within10": [
+    24.6,
+    17.2,
+    32.8
+   ],
+   "shown": [
+    13.4,
+    8.5,
+    19.4
+   ],
+   "shown_good": [
+    7.6,
+    2.9,
+    15.8
+   ],
+   "clips": 30
+  },
+  "N0 | light: rain | all": {
+   "within10": [
+    49.1,
+    42.6,
+    55.6
+   ],
+   "shown": [
+    30.1,
+    22.7,
+    38.3
+   ],
+   "shown_good": [
+    78.9,
+    72.6,
+    83.8
+   ],
+   "clips": 30
+  },
+  "N0 | light: rain | hips, knees": {
+   "within10": [
+    48.5,
+    39.4,
+    57.8
+   ],
+   "shown": [
+    34.7,
+    25.8,
+    44.7
+   ],
+   "shown_good": [
+    77.4,
+    67.0,
+    85.4
+   ],
+   "clips": 30
+  },
+  "N0 | light: rain | bent hips, knees": {
+   "within10": [
+    26.3,
+    19.7,
+    33.9
+   ],
+   "shown": [
+    9.3,
+    5.2,
+    14.6
+   ],
+   "shown_good": [
+    14.5,
+    2.2,
+    31.5
+   ],
+   "clips": 30
+  },
+  "N0 | light: sun | all": {
+   "within10": [
+    55.1,
+    49.2,
+    60.9
+   ],
+   "shown": [
+    31.1,
+    25.3,
+    37.2
+   ],
+   "shown_good": [
+    76.0,
+    70.6,
+    81.2
+   ],
+   "clips": 30
+  },
+  "N0 | light: sun | hips, knees": {
+   "within10": [
+    53.4,
+    45.3,
+    60.4
+   ],
+   "shown": [
+    36.1,
+    28.3,
+    44.2
+   ],
+   "shown_good": [
+    74.6,
+    67.3,
+    80.8
+   ],
+   "clips": 30
+  },
+  "N0 | light: sun | bent hips, knees": {
+   "within10": [
+    31.7,
+    25.1,
+    38.6
+   ],
+   "shown": [
+    9.1,
+    5.2,
+    13.8
+   ],
+   "shown_good": [
+    20.9,
+    7.4,
+    34.4
+   ],
+   "clips": 30
+  },
+  "N0 | light: thick mist | all": {
+   "within10": [
+    47.2,
+    42.1,
+    52.3
+   ],
+   "shown": [
+    34.1,
+    27.0,
+    41.9
+   ],
+   "shown_good": [
+    62.2,
+    54.5,
+    68.5
+   ],
+   "clips": 30
+  },
+  "N0 | light: thick mist | hips, knees": {
+   "within10": [
+    45.2,
+    37.9,
+    52.9
+   ],
+   "shown": [
+    35.1,
+    26.9,
+    44.2
+   ],
+   "shown_good": [
+    63.6,
+    54.7,
+    70.5
+   ],
+   "clips": 30
+  },
+  "N0 | light: thick mist | bent hips, knees": {
+   "within10": [
+    23.5,
+    16.0,
+    31.5
+   ],
+   "shown": [
+    11.8,
+    8.0,
+    16.7
+   ],
+   "shown_good": [
+    5.6,
+    1.3,
+    10.9
+   ],
+   "clips": 30
+  },
+  "N0 | light: window | all": {
+   "within10": [
+    44.3,
+    37.0,
+    51.7
+   ],
+   "shown": [
+    29.1,
+    20.4,
+    38.0
+   ],
+   "shown_good": [
+    65.5,
+    51.9,
+    83.7
+   ],
+   "clips": 20
+  },
+  "N0 | light: window | hips, knees": {
+   "within10": [
+    43.5,
+    31.4,
+    54.8
+   ],
+   "shown": [
+    30.0,
+    18.2,
+    41.3
+   ],
+   "shown_good": [
+    76.2,
+    61.0,
+    87.0
+   ],
+   "clips": 20
+  },
+  "N0 | light: window | bent hips, knees": {
+   "within10": [
+    23.8,
+    15.0,
+    33.6
+   ],
+   "shown": [
+    9.5,
+    4.1,
+    15.5
+   ],
+   "shown_good": [
+    8.1,
+    3.0,
+    15.9
+   ],
+   "clips": 20
+  },
+  "N0 | found": 96.3,
+  "N0 | miss, typical and 9 of 10": [
+   12.0,
+   59.6
+  ],
+  "N0 | joint: elbow": [
+   35.7,
+   32.5,
+   38.8
+  ],
+  "N0 | joint: shoulder": [
+   62.7,
+   59.4,
+   66.1
+  ],
+  "N0 | joint: hip": [
+   49.7,
+   46.2,
+   53.2
+  ],
+  "N0 | joint: knee": [
+   48.7,
+   44.8,
+   52.7
+  ],
+  "W02 | day | all": {
+   "within10": [
+    61.0,
+    59.0,
+    62.9
+   ],
+   "shown": [
+    47.3,
+    44.9,
+    49.7
+   ],
+   "shown_good": [
+    80.8,
+    78.9,
+    82.7
+   ],
+   "clips": 180
+  },
+  "W02 | day | hips, knees": {
+   "within10": [
+    66.8,
+    63.8,
+    69.7
+   ],
+   "shown": [
+    59.7,
+    56.3,
+    62.8
+   ],
+   "shown_good": [
+    81.4,
+    78.9,
+    83.7
+   ],
+   "clips": 180
+  },
+  "W02 | day | bent hips, knees": {
+   "within10": [
+    31.4,
+    28.0,
+    34.7
+   ],
+   "shown": [
+    14.2,
+    12.2,
+    16.3
+   ],
+   "shown_good": [
+    25.2,
+    19.3,
+    31.3
+   ],
+   "clips": 180
+  },
+  "W02 | day, side or 45 | all": {
+   "within10": [
+    64.4,
+    62.0,
+    66.7
+   ],
+   "shown": [
+    49.6,
+    46.0,
+    52.7
+   ],
+   "shown_good": [
+    83.8,
+    81.7,
+    85.9
+   ],
+   "clips": 108
+  },
+  "W02 | day, side or 45 | hips, knees": {
+   "within10": [
+    75.2,
+    72.2,
+    78.1
+   ],
+   "shown": [
+    64.8,
+    60.7,
+    68.9
+   ],
+   "shown_good": [
+    87.3,
+    85.2,
+    89.1
+   ],
+   "clips": 108
+  },
+  "W02 | day, side or 45 | bent hips, knees": {
+   "within10": [
+    43.7,
+    40.0,
+    47.6
+   ],
+   "shown": [
+    15.5,
+    13.1,
+    18.2
+   ],
+   "shown_good": [
+    36.7,
+    28.6,
+    45.3
+   ],
+   "clips": 108
+  },
+  "W02 | day, front or back | all": {
+   "within10": [
+    55.9,
+    52.5,
+    59.5
+   ],
+   "shown": [
+    44.0,
+    40.4,
+    47.8
+   ],
+   "shown_good": [
+    75.8,
+    72.3,
+    79.1
+   ],
+   "clips": 72
+  },
+  "W02 | day, front or back | hips, knees": {
+   "within10": [
+    54.2,
+    49.7,
+    59.5
+   ],
+   "shown": [
+    52.0,
+    46.9,
+    57.1
+   ],
+   "shown_good": [
+    70.3,
+    64.9,
+    75.4
+   ],
+   "clips": 72
+  },
+  "W02 | day, front or back | bent hips, knees": {
+   "within10": [
+    12.8,
+    9.7,
+    16.2
+   ],
+   "shown": [
+    12.3,
+    9.5,
+    16.2
+   ],
+   "shown_good": [
+    3.4,
+    0.4,
+    8.2
+   ],
+   "clips": 72
+  },
+  "W02 | found": 100.0,
+  "W02 | miss, typical and 9 of 10": [
+   6.9,
+   36.2
+  ],
+  "W02 | joint: elbow": [
+   46.2,
+   42.6,
+   49.8
+  ],
+  "W02 | joint: shoulder": [
+   64.0,
+   60.5,
+   67.3
+  ],
+  "W02 | joint: hip": [
+   72.0,
+   69.0,
+   74.9
+  ],
+  "W02 | joint: knee": [
+   61.6,
+   58.1,
+   64.6
+  ],
+  "Wasp | all | all": {
+   "within10": [
+    58.6,
+    56.3,
+    61.0
+   ],
+   "shown": [
+    25.5,
+    22.9,
+    28.3
+   ],
+   "shown_good": [
+    73.9,
+    70.2,
+    77.6
+   ],
+   "clips": 60
+  },
+  "Wasp | all | hips, knees": {
+   "within10": [
+    63.2,
+    60.2,
+    66.4
+   ],
+   "shown": [
+    28.6,
+    24.7,
+    33.0
+   ],
+   "shown_good": [
+    73.1,
+    68.2,
+    78.4
+   ],
+   "clips": 60
+  },
+  "Wasp | all | bent hips, knees": {
+   "within10": [
+    47.7,
+    43.2,
+    52.4
+   ],
+   "shown": [
+    5.0,
+    3.4,
+    7.2
+   ],
+   "shown_good": [
+    16.5,
+    9.9,
+    25.3
+   ],
+   "clips": 60
+  },
+  "Wasp | found": 100.0,
+  "Wasp | miss, typical and 9 of 10": [
+   7.9,
+   28.0
+  ],
+  "Wasp | joint: elbow": [
+   43.0,
+   39.1,
+   47.3
+  ],
+  "Wasp | joint: shoulder": [
+   65.0,
+   61.7,
+   68.3
+  ],
+  "Wasp | joint: hip": [
+   64.9,
+   61.7,
+   68.5
+  ],
+  "Wasp | joint: knee": [
+   61.4,
+   57.7,
+   65.3
+  ]
+ }
+}

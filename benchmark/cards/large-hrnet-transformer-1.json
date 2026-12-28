@@ -1,0 +1,7 @@
+{
+ "about": "Large HRNet with the first transformer",
+ "joints": "hrnetw32.tflite",
+ "angles": "trans.tflite",
+ "licence": "Joints: unclear. The project behind them has the MIT licence, the weights have no licence text (OQ-5 of the angle plan). Angles: our own",
+ "phone_name": "hrnetw32+trans"
+}

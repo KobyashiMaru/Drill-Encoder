@@ -1,0 +1,7 @@
+{
+ "about": "Large HRNet with the transformer trained on 2026-12-28 (S1)",
+ "joints": "hrnetw32.tflite",
+ "angles": "trans2.tflite",
+ "licence": "Joints: unclear. The project behind them has the MIT licence, the weights have no licence text (OQ-5 of the angle plan). Angles: our own",
+ "phone_name": "hrnetw32+trans2"
+}

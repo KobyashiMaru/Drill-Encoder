@@ -11,7 +11,7 @@ about a second and is enough for a change to docs only.
 | Check | Proves | Does not prove |
 | --- | --- | --- |
 | `docs` | Links, file names and `Class.member` names in the docs exist. The module map is complete. Every doc can be reached from `CLAUDE.md`. | That a description is true |
-| `contracts` | The [downstream contracts](architecture.md#downstream-contracts), the menu options, the model files and the import rules hold | Behavior |
+| `contracts` | The [downstream contracts](architecture.md#downstream-contracts), the menu options, the model files and the import rules hold. Every model file in the app went through the [model benchmark](model_benchmark.md) | Behavior |
 | `gradle` | The debug app and the component tests build, lint finds no new errors, unit tests pass | Anything that needs a camera, ARCore or a real model run |
 
 It ends with what did not run. Say the same in your report.
@@ -107,6 +107,24 @@ A run on the simulator takes about 6 minutes.
 
 The simulator has no ARCore and its camera shows a made-up room without people. It proves that the app runs,
 not that a result is right. Its speed says nothing about a phone.
+
+## Drill test set
+
+A small set of real drills, for tests of poses, depth and joint angles: about 150 images with different body
+movements and 15 videos, mainly of marching and moving. It is in the folder `Drill-Library`, next to this repository, and its
+`README.md` lists what each file shows.
+
+- **Small on purpose.** The project is at an early stage. Take more from the owner's album as it matures: when a new
+  feature needs a movement that the set does not have, or when a result depends on too few examples. Ask the
+  owner before taking much more, and never copy the whole album.
+- **Not only this data.** Squats, lunges and other general movements count too, also where the album has none. The set
+  has pictures of a virtual person for these, with exact angles.
+- **Test moving and standing drills.** Marching and spinning a rifle while moving are a large part of exhibition drill.
+- **Private.** The files show other people. Never commit or publish them.
+- **Drawn drills.** `simulation/` in the same folder draws moving and group drill with exact angles, and measures
+  [how exact the joint angles are](joint_angles.md).
+- **Real people with known joints.** `real/aspset/` in the same folder has the test part of ASPset-510, a public dataset (CC0): 60 clips of two athletes by day, without a rifle.
+  Try a new angle solution on both, the drawings and these clips.
 
 ## What needs a phone
 

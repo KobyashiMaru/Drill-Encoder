@@ -8,6 +8,8 @@ Exit code 0 means every check that ran passed. The report also lists what did no
 Each failure line says what is wrong and how to fix it. See docs/testing.md.
 """
 
+import hashlib
+import json
 import os
 import re
 import subprocess
@@ -22,6 +24,7 @@ MAIN = APP / "app/src/main"
 SRC = MAIN / "java/com/example/drillencoder"
 GRADLE_TASKS = ["assembleDebug", "lintDebug", "testDebugUnitTest", "compileDebugAndroidTestKotlin"]
 GRADLE_LOG = APP / "build/check-gradle.log"
+BENCHMARK = ROOT / "benchmark"
 MAP_LINES = 80
 
 # A gap that the owner knows about. The value is its entry in docs/tech_debt.md. When the gap is
@@ -133,6 +136,24 @@ def fields(code, cls):
     return [re.sub(r"^(?:val|var) ", "", f.strip()) for f in match[1].split(",")] if match else None
 
 
+def unmeasured_models():
+    """Model files of the app that did not go through scripts/model_bench.py: new ones, and old ones that changed"""
+    before = json.loads((BENCHMARK / "before.json").read_text(encoding="utf-8"))["files"]
+    measured = {}
+    for result in sorted((BENCHMARK / "results").glob("*.json")):
+        data = json.loads(result.read_text(encoding="utf-8"))
+        if "accuracy" in data and "phone" in data:
+            measured.update(dict.fromkeys(data["files"].values(), result.stem))
+    problems = {}
+    for asset in sorted((MAIN / "assets").glob("*.tflite")):
+        sha = hashlib.sha256(asset.read_bytes()).hexdigest()
+        if sha != before.get(asset.name) and sha not in measured:
+            problems[f"model {asset.name} without a benchmark"] = (
+                "no result in benchmark/results/ has accuracy and phone numbers for this file. "
+                "Run python3 scripts/model_bench.py for it, see docs/model_benchmark.md.")
+    return problems
+
+
 def check_contracts():
     code = sources()
     everything = "\n".join(code.values())
@@ -157,6 +178,8 @@ def check_contracts():
     for asset in sorted(set(re.findall(r'"([\w-]+\.tflite)"', everything))):
         if not (MAIN / "assets" / asset).exists():
             found[f"model {asset}"] = "the code loads it, but it is not in app/src/main/assets/."
+
+    found.update(unmeasured_models())
 
     contract = "It is a downstream contract: restore it, or get the owner's approval and update scripts/check.py."
     for cls, expected in (("Person", PERSON), ("Keypoint", KEYPOINT)):

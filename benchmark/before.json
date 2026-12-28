@@ -1,0 +1,9 @@
+{
+ "about": "Model files that were in the app before the model benchmark existed. Do not add new ones: run scripts/model_bench.py instead.",
+ "files": {
+  "yolov11n-416.tflite": "edbdbca663b94b01490051d39baff0f6bfc32d55cdc403feddbc4c152f16f3cd",
+  "yolov11n-640.tflite": "199ab59f75aecaa85296af38cbde887425a610925721d4bcaaf5254304fefd70",
+  "yolov26n-416.tflite": "236502ad49dc30c8de6aa7364f1037a5de976a7c1561f4debd9972f185ce1dcc",
+  "yolov26n-640.tflite": "413f14b4a979d2ee02a0dbc8845a979732000036df7d3d5b5b677d3084dbbf79"
+ }
+}
