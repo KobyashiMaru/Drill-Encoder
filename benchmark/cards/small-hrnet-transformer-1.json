@@ -3,5 +3,6 @@
  "joints": "lite30c.tflite",
  "angles": "trans.tflite",
  "licence": "Joints: unclear. The code of the project is Apache-2.0, the weights have no licence text. Angles: our own",
- "phone_name": "lite30+trans"
+ "phone_name": "lite30+trans",
+ "retired": "The owner took the old transformer out on 2026-12-28. The one of the new training is better at every kind of angle that decides"
 }

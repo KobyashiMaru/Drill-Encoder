@@ -33,8 +33,8 @@ Every plan says which information it makes better, and where that stands against
   within 10°. On new drawn movements seen from the side or at 45°, it would show about half of the hips and knees, and 86% are good. **Below the bar:** night, thick mist, and bent hips
   from in front or behind. **Next:** the owner chooses the solutions for v0.3.0, then the rifle becomes additional joints. Pictures of a real person with measured angles (step S0) come after that. Its speed is enough in a test app without ARCore: 23 IPS over 10 minutes on battery, or 21 after 10 and 19 after 30 minutes on a phone that was also a hotspot
   ([report](docs/reports/BENCHMARK_2026-12-27.md)).
-- **Every new or updated model goes through the [model benchmark](docs/model_benchmark.md) first.** The large HRNet with the new transformer fits, with limits. The small HRNet, YOLO + CNN and the
-  old transformer do not, because of bent hips and knees.
+- **Every new or updated model goes through the [model benchmark](docs/model_benchmark.md) first.** The large HRNet with the new transformer fits, with limits. The small HRNet and YOLO, now also with
+  their own new transformers, do not, because of bent hips and knees. The old transformer is out. The [plan for v0.3.0](docs/plans/EXECUTION_PLAN_PURE_VISION.md) waits for the owner's review.
 - **Open on a phone:** the [checks of the depth range](docs/plans/EXECUTION_PLAN_DEPTH_FIXES.md), and which of the four models is
   best for drills, which needs pictures with known joints.
 

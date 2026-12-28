@@ -13,7 +13,8 @@ python3 scripts/model_bench.py NAME
 3. **First look, about a minute:** `python3 scripts/model_bench.py NAME --quick`. A sixth of the clips, not saved. Ranges are wide, so it only finds clear failures.
 4. **Accuracy:** `python3 scripts/model_bench.py NAME`. 3 minutes for a small joint model, 6 to 8 for a large one, a few seconds when only the angle model is new. A run that was stopped goes on where it was.
    Only one runs at a time.
-5. **Phone, about an hour:** `python3 scripts/model_bench.py NAME --phone` checks the model for a minute, then starts 10 minutes on battery, with the reference in the same round.
+5. **Phone, about an hour:** `python3 scripts/model_bench.py NAME --phone` checks the model for a minute, then starts 10 minutes on battery, with the reference in the same round. Several names share one round, so that the phone
+   is unplugged only once.
    Afterwards `--collect` reads the results. `--collect b1` reads the recorded round `b1` from the library instead.
 6. **Verdict.** The command writes `benchmark/results/NAME.json` and the table below. Commit the card and the result with the change that they belong to.
 
@@ -61,6 +62,7 @@ A model of another form, such as one that gives 3D joints directly, stops with a
 - **Better than the reference** counts only when the whole 90% range of the difference is on one side.
 - **"But 80% is within the range"** means that the mark lies inside the 90% range. Another set of clips could turn it around.
 - A verdict is advice. A new model in the app still needs a plan and the owner's go.
+- **Retired** models stay in the table for comparison. The line `retired` in the card says why. The gate does not let them into the app.
 - When a set, a measure or a mark changes, raise `VERSION` in the script and run the reference again.
 
 ## Results
@@ -73,18 +75,24 @@ The share of all angles within 10°, for real athletes, for hips and knees and f
 | Model | Real athletes | Hips, knees | Bent | From the side: shown / right | Slowest 30 s, IPS | Power | Files | Verdict | Against the reference |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **large-hrnet-transformer-2** | 63% | 63% | 50% | 51% / 84% | 22.5 (battery) | 5.7 W | 62 MB | FITS, WITH LIMITS | reference |
-| large-hrnet-transformer-1 | 61% | 53% | 34% | 46% / 80% | 21.6 (battery) | 5.5 W | 62 MB | DOES NOT FIT | worse |
-| small-hrnet-transformer-1 | 59% | 49% | 27% | 42% / 76% | 22.7 (cable) | 4.4 W | 9 MB | DOES NOT FIT | worse |
+| small-hrnet-transformer-2 | 62% | 58% | 42% | 40% / 80% | - | - | 9 MB | DOES NOT FIT | worse |
+| yolo-transformer-2 | 60% | 58% | 42% | 46% / 81% | - | - | 11 MB | DOES NOT FIT | worse |
 | yolo-cnn | 58% | 48% | 25% | 40% / 80% | 20.8 (cable) | 5.2 W | 15 MB | DOES NOT FIT | worse |
+| large-hrnet-transformer-1 | 61% | 53% | 34% | 46% / 80% | 21.6 (battery) | 5.5 W | 62 MB | retired | worse |
+| small-hrnet-transformer-1 | 59% | 49% | 27% | 42% / 76% | 22.7 (cable) | 4.4 W | 9 MB | retired | worse |
 
 <!-- end -->
 
-**What the first four say (2026-12-28):**
+**What they say (2026-12-28):**
 
 - **Only the large HRNet with the new transformer fits, with limits.** What keeps it from a plain "fits": 74.5% instead of 80% of the angles shown on real athletes are right, and the licence of
   the joint model is unclear. Two marks are reached only narrowly: how many hips and knees are shown, and bent ones.
-- **The other three fail at bent hips and knees:** 2 to 18% of those shown are right. They all use networks from before the new training.
-- **So the small HRNet is no ready replacement.** It is cooler and smaller, but its transformer has to be trained again first, as S1 did for the large one.
+- **The old transformer is out.** Behind each joint model the new one is better: bent hips and knees go from 34 to 50% with the large HRNet, and from 27 to 42% with the small one.
+- **Each joint model has its own transformer,** trained on its own mistakes. For YOLO that matters: with the transformer of the large HRNet it finds 51% of the hips and knees and 30% of the bent ones,
+  with its own 58% and 42%. For the small HRNet it changes little (57 and 44%, then 58 and 42%).
+- **The small HRNet and YOLO are now about equal, and both fail at bent joints:** 34% and 43% of the bent ones that they show are right. Directly compared, the small HRNet is better in bad light
+  (+4.4 points), from above (+3.1) and on real athletes (+1.6), YOLO in known drill by day (+2.0). In the dark, YOLO gets at most 14% of the bent hips and knees.
+- **YOLO + CNN is worse than all of them.**
 
 ## Checked on 2026-12-28
 

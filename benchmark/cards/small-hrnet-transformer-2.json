@@ -1,0 +1,6 @@
+{
+ "about": "Small HRNet (Lite-HRNet-30) with a transformer of the new training, finished on its own mistakes on 2026-12-28",
+ "joints": "lite30c.tflite",
+ "angles": "trans2-small.tflite",
+ "licence": "Joints: unclear. The code of the project is Apache-2.0, the weights have no licence text. Angles: our own"
+}

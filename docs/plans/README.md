@@ -5,6 +5,7 @@ what is true today, read the topic docs.
 
 | Plan | Status |
 | --- | --- |
+| [Pure-Vision mode, v0.3.0](EXECUTION_PLAN_PURE_VISION.md) | **Waits for the owner's review.** Live joint angles from the camera alone, with the solutions of the [model benchmark](../model_benchmark.md) |
 | [Trusted joint angles](EXECUTION_PLAN_ANGLES.md) | **Approved 2026-12-28.** S1 is done and reached its marks partly, S0 ([filming sheet](S0_FILMING_SHEET.pdf)) waits until the rifle is trained too. Next: the owner chooses the solutions for v0.3.0 |
 | [Body-size check](EXECUTION_PLAN_BODY_SIZE.md) | Done 2026-12-24. Distances checked against the floor, not with a tape. **A close object during a fast turn is open** |
 | [Trusted depth](EXECUTION_PLAN_DEPTH_TRUST.md) | Done 2026-12-23. Its open step S5 was done in the plan above |

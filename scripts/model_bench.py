@@ -4,7 +4,8 @@
     python3 scripts/model_bench.py                    the models so far, as a table
     python3 scripts/model_bench.py NAME               files and accuracy on the Mac (2 to 6 minutes), then the verdict
     python3 scripts/model_bench.py NAME --quick       a sixth of the clips (about 1 minute). Not saved, only a first look
-    python3 scripts/model_bench.py NAME --phone       on a connected Pixel 8: short check, then starts 10 minutes on battery
+    python3 scripts/model_bench.py NAME --phone       on a connected Pixel 8: short check, then starts 10 minutes on battery.
+                                                      With several names they share one round. Collect each one afterwards
     python3 scripts/model_bench.py NAME --collect     takes the results from the phone, then the verdict
 
 NAME is a card in benchmark/cards/. The process, the marks and how to write a card: docs/model_benchmark.md.
@@ -222,7 +223,7 @@ def to_phone(device, paths):
             adb("push", paths[part], f"{FILES}/models/{file}.tflite", device=device)
 
 
-def start_phone(name, paths):
+def start_phone(names):
     device = phone()
     if "idle.sh" in adb("shell", "ps -A -o ARGS | grep idle.sh | grep -v grep; true", device=device):
         stop("The phone is still busy with a benchmark. Wait until it is done, then --collect.")
@@ -230,9 +231,33 @@ def start_phone(name, paths):
     if not version or int(version[1]) < APP_VERSION:
         print("Installs the test app (Pose Bench).", flush=True)
         adb("install", "-r", "-g", PHONE / "PoseBench.apk", device=device)
+    good = [name for name in names if short_check(device, name, check_card(name)[1])]
+    if not good:
+        return
+    first = [] if good == [REFERENCE] else [REFERENCE]      # the reference runs in the same round, so that all have the same conditions
+    plan = []
+    for name in first + [n for n in good if n not in first]:
+        paths = check_card(name)[1]
+        to_phone(device, paths)
+        plan.append(f"{solution(paths)}:600")
+    code = "m" + datetime.datetime.now().strftime("%m%d%H%M")
+    adb("push", PHONE / "idle.sh", f"{WORK}/idle.sh", device=device)
+    adb("shell", f"cd {WORK}; BATTERY=1 nohup setsid sh idle.sh {code} 32 lite30c.tflite \"{' '.join(plan)}\" 6 > /dev/null 2>&1 &", device=device)
+    STORE.mkdir(exist_ok=True)
+    for name in good:
+        (STORE / f"round-{name}.txt").write_text(code)
+    print(f"Started round {code}: {len(plan)} times 10 minutes. Now:\n  1. Switch off the hotspot, and take the cable out when the phone asks for it.\n"
+          f"  2. Leave the phone on a table with the camera free, for about {20 * len(plan) + 10} minutes. If somebody uses it, the run starts again.\n"
+          "  3. Plug it in again and run:")
+    for name in good:
+        print(f"     python3 scripts/model_bench.py {name} --collect")
+
+
+def short_check(device, name, paths):
+    """A minute on the phone: does it run on the graphics chip, fast enough, with the right joints? Saves the numbers."""
     to_phone(device, paths)
     mine = solution(paths)
-    print("Short check on the phone, about a minute. Leave the phone alone.", flush=True)
+    print(f"{name}: short check on the phone, about a minute. Leave the phone alone.", flush=True)
     adb("shell", f"input keyevent KEYCODE_WAKEUP; rm -f {FILES}/bench-check.csv; am start -S -W -n {APP}/.BenchActivity --es file check "
                  f"--es plan {mine}:20 --ez check true", device=device)
     text, end = "", time.time() + 240
@@ -250,21 +275,9 @@ def start_phone(name, paths):
     print(f"  {quick['ips']} IPS, pose model on the {quick['hardware']}"
           + (f", its joints at most {quick['apart'] * 100:.2f}% of the picture away from those of the processor" if quick["apart"] is not None else ""))
     if quick["ips"] < IPS_ROUGH or quick["hardware"] != "GPU" or quick["apart"] is None or quick["apart"] > APART:
-        print("That is not good enough, so the 10 minutes are not started.")
-        return
-    plan = [f"{mine}:600"]
-    if name != REFERENCE:       # the reference runs in the same round, so that both have the same conditions
-        _, reference = check_card(REFERENCE)
-        to_phone(device, reference)
-        plan.insert(0, f"{solution(reference)}:600")
-    code = "m" + datetime.datetime.now().strftime("%m%d%H%M")
-    adb("push", PHONE / "idle.sh", f"{WORK}/idle.sh", device=device)
-    adb("shell", f"cd {WORK}; BATTERY=1 nohup setsid sh idle.sh {code} 32 lite30c.tflite \"{' '.join(plan)}\" 6 > /dev/null 2>&1 &", device=device)
-    STORE.mkdir(exist_ok=True)
-    (STORE / f"round-{name}.txt").write_text(code)
-    print(f"Started round {code}. Now:\n  1. Switch off the hotspot, and take the cable out when the phone asks for it.\n"
-          f"  2. Leave the phone on a table with the camera free, for about {25 * len(plan) + 5} minutes. If somebody uses it, the run starts again.\n"
-          f"  3. Plug it in again and run: python3 scripts/model_bench.py {name} --collect")
+        print("  That is not good enough, so its 10 minutes are left out.")
+        return False
+    return True
 
 
 def read_check(text, mine):
@@ -384,6 +397,8 @@ def report(name, card, result, quick=False):
         close = [m for m in map(int, re.findall(r"(\d+)%", mark)) if between and int(between[1]) < m < int(between[2])]
         print(f"  {what:{wide}}  {value:20}  mark {mark:22}  {how}{f', but {close[0]}% is within the range' if close else ''}")
     print(f"\n  Licence: {card['licence']}")
+    if card.get("retired"):
+        print(f"\n  RETIRED, not for the app: {card['retired']}")
     if points := result.get("against_reference"):
         print(f"\n  Against {REFERENCE}: {compared(result)}. Angles within 10°, in points (90% range):")
         for k, (v, low, high) in points.items():
@@ -398,7 +413,7 @@ def report(name, card, result, quick=False):
 
 
 def table():
-    """The list of all models, best first, for the terminal and for the doc"""
+    """The list of all models, best first and retired ones last, for the terminal and for the doc"""
     rows = []
     for path in sorted(RESULTS.glob("*.json")):
         name, result, card = path.stem, json.loads(path.read_text(encoding="utf-8")), load(CARDS, path.stem)
@@ -411,10 +426,10 @@ def table():
         rows.append((-(a.get(COMPARE["Real athletes"], {}).get("within10") or [0])[0], [
             f"**{name}**" if name == REFERENCE else name, part(COMPARE["Real athletes"]), part(COMPARE["Hips, knees"]), part(COMPARE["Bent"]),
             f"{part(side, 'shown')} / {part(side, 'shown_good')}", f"{run['ips_lowest_30s']} ({run['power_from']})" if run else "-",
-            f"{run['watts']} W" if run else "-", f"{result.get('megabytes', '-')} MB", verdict(card, result)[1] + old,
-            "reference" if name == REFERENCE else compared(result)]))
+            f"{run['watts']} W" if run else "-", f"{result.get('megabytes', '-')} MB", "retired" if card.get("retired") else verdict(card, result)[1] + old,
+            "reference" if name == REFERENCE else compared(result)], bool(card.get("retired"))))
     head = ["Model", "Real athletes", "Hips, knees", "Bent", "From the side: shown / right", "Slowest 30 s, IPS", "Power", "Files", "Verdict", "Against the reference"]
-    return ["| " + " | ".join(r) + " |" for r in [head, ["---"] * len(head), *(r for _, r in sorted(rows, key=lambda r: r[0]))]]
+    return ["| " + " | ".join(r) + " |" for r in [head, ["---"] * len(head), *(r for _, r, _ in sorted(rows, key=lambda r: (r[2], r[0])))]]
 
 
 def write_table():
@@ -436,7 +451,7 @@ def main():
     name = words[0]
     card, paths = check_card(name)
     if "--phone" in flags:
-        start_phone(name, paths)
+        start_phone(words)
         return
     if "--collect" in flags:
         collect(name, card, paths, words[1:])

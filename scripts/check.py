@@ -142,6 +142,9 @@ def unmeasured_models():
     measured = {}
     for result in sorted((BENCHMARK / "results").glob("*.json")):
         data = json.loads(result.read_text(encoding="utf-8"))
+        card = BENCHMARK / "cards" / result.name
+        if card.exists() and json.loads(card.read_text(encoding="utf-8")).get("retired"):
+            continue        # measured, but the owner has taken it out
         if "accuracy" in data and "phone" in data:
             measured.update(dict.fromkeys(data["files"].values(), result.stem))
     problems = {}

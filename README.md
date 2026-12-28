@@ -27,14 +27,16 @@ All solutions, 10 minutes each, started with the phone's skin at 33 °C:
 
 | Solution | Angles within 10°, two real athletes | IPS, start → after 10 min | Battery, start → after 10 min |
 | --- | --- | --- | --- |
-| **Large HRNet + transformer** | **61%** | 22.8 → 20.8 | 30.9 → 36.9 °C |
-| Small HRNet + transformer | 59% | 23.9 → 24.8 | 31.2 → 35.2 °C |
+| **Large HRNet + transformer** | **63%** | 22.8 → 20.8 | 30.9 → 36.9 °C |
+| Small HRNet + transformer | 62% | 23.9 → 24.8 | 31.2 → 35.2 °C |
+| YOLO + transformer | 60% | not measured | not measured |
 | YOLO + CNN | 58% | 21.9 → 21.2 | 31.2 → 36.6 °C |
 | YOLO + angle network | 55% | 20.9 → 22.4 | 29.1 → 35.3 °C |
 | Large HRNet + JAR | 52% | 22.8 → 20.9 | 31.2 → 36.9 °C |
 | YOLO + floor | 44% | 23.9 → 20.7 | 31.2 → 37.2 °C |
 | YOLO + sensors | not measured, 21% on drawings | 22.8 → 21.6 | 31.4 → 36.6 °C |
 
+The transformers are those of the new training from 2026-12-28. Their speed was measured with the transformers from before, which are equally fast ([newer results](docs/model_benchmark.md#results)).
 The phone was plugged in and also a Wi-Fi hotspot, which makes it a little warmer than usual. Plots of all solutions, power and memory:
 [benchmark report](docs/reports/BENCHMARK_2026-12-27.md).
 

@@ -3,5 +3,6 @@
  "joints": "hrnetw32.tflite",
  "angles": "trans.tflite",
  "licence": "Joints: unclear. The project behind them has the MIT licence, the weights have no licence text (OQ-5 of the angle plan). Angles: our own",
- "phone_name": "hrnetw32+trans"
+ "phone_name": "hrnetw32+trans",
+ "retired": "The owner took the old transformer out on 2026-12-28. The one of the new training is better at every kind of angle that decides"
 }
