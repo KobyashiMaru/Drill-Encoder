@@ -90,10 +90,10 @@ distance, and all 92 are right to 0.4 m. At 4.4 to 5.6 m it is 73%, typically 25
 ## The phone has to move
 
 ARCore works out depth from pictures taken at different places, so there is none until the phone has moved.
-Only a phone with a time-of-flight sensor has depth while it stands still
+Only a phone with a time-of-flight sensor that ARCore can use has depth while it stands still
 ([ARCore: depth](https://developers.google.com/ar/develop/depth)). Google lists the Pixel 8 with depth support
 and without such a sensor ([devices](https://developers.google.com/ar/devices)), so the menu name "ToF" does not
-fit it.
+fit it. Its [autofocus laser](#the-autofocus-laser) does not count.
 
 Seen on a Pixel 8 on 2026-12-23: 100% of the lookups failed for the 60 s in which the phone stood still. When
 ARCore began to log `motion_stereo` errors, a sign that it was working on depth, that fell to 0 to 1% within
@@ -105,9 +105,49 @@ the camera's position, and its timestamp stays the same. On a stand it was the s
 still there was none new for 20 s. A person who moves then would get the distance of what was there before, so the app
 drops depth that is more than 1 s old. **On a Pixel 8 there is no 3D while the phone is still**, so none on a stand.
 
+### The autofocus laser
+
+The Pixel 8 does have a time-of-flight sensor, a VL53L1 for the autofocus. Its driver, `stmvl53l1`, runs on the phone
+(checked 2026-12-24). It is a rangefinder, not a depth camera: up to 4 m, in a cone of 27°
+([VL53L1X](https://www.st.com/en/imaging-and-photonics-solutions/vl53l1x.html)), without a depth image that has a value for each
+joint. Android does not list it as a sensor.
+
+Google does not document it, but an app can read it: with `com.google.pixel.experimental2023.rangingDistanceEnabled` set to 1 in the
+camera request, each camera result has a `rangingDistance` in millimeters, and 8191 means no target. Two test apps on a Pixel 8
+(2026-12-24, wall distances from a tape) show why it does not help here:
+
+- **It reaches about 1 m.** Every take began and ended with a hand in front of the camera, so the laser worked in all of them.
+
+  | Target | Pictures with a value | Laser |
+  | --- | --- | --- |
+  | wall at 0.3, 0.5, 0.8, 1.0 m | all of 77 | 0.32, 0.51, 0.78, 0.98 m |
+  | dark tiles at 1.5 m | 2 of 15 | 1.48, 1.50 m |
+  | dark tiles at 2 m, glass at 3 m | 0 of 22 | none |
+  | person in a dark shirt, standing at about 1 to 2 m | 0 of 170 | none |
+
+  In three recordings of a person walking away, the last value was 1.03 to 1.11 m. A plain white wall beyond 1 m is still open.
+- **It can stop when the phone is hot.** Seen once: at a skin temperature of 43 °C it repeated its last value for more than 5 minutes, without
+  an error. At 41 °C it worked again.
+- **It is not available with ARCore.** `Frame.getImageMetadata` does not have it. With a shared camera it is there until ARCore
+  starts and sends its own camera request, and then never again. Single requests between those of ARCore gave values
+  such as 0.02 m for a scene at 2 to 3 m, and the autofocus stopped.
+
+### Phase detection
+
+The main camera of the Pixel 8 can give an app its raw phase detection data (checked 2026-12-24): physical camera 2, the hidden
+format `RAW_DEPTH10` (`0x1003`), 4080x768 at up to 30 pictures per second. Even and odd columns are two views through the two halves
+of the lens, and the shift between them depends on the distance. Google does not document it, and it was not tried together with ARCore.
+
+It covers the whole picture, but **it is too coarse for joints**. Measured in one room, with a handheld phone and without a person:
+
+- The shift changes by 1.36 view pixels per 1/m (38 pairs of pictures with a different focus).
+- Between two pictures it jitters by 0.06 to 0.12 pixels, for blocks of 192 and 96 pixels of the 12 MP picture. That is 4 to 9 cm
+  of depth at 1 m, 16 to 35 cm at 2 m and 36 to 79 cm at 3 m. The worst 10% are off by more than a meter at 2 m.
+- 25 to 30% of the picture had enough detail to compare. A plain wall and dark areas had none.
+
 ### When ARCore trusts its depth
 
-The Pixel 8 has no LiDAR and no time-of-flight sensor: its camera system lists no `DEPTH_OUTPUT` capability. So ARCore
+The Pixel 8 has no depth camera: its camera system lists no `DEPTH_OUTPUT` capability. So ARCore
 compares pictures from different places. This works only while those pictures differ enough, but not too much. Share of the depth
 pixels rated 128 or more, in one room, from pictures with new depth (269 pictures, 2026-12-24):
 
@@ -126,7 +166,10 @@ Two things that do not help or hurt (2026-12-24):
 
 - **Two cameras are not possible.** ARCore 1.52 offers 9 camera setups on a Pixel 8, none of them with two cameras
   ([StereoCameraUsage](https://developers.google.com/ar/reference/java/com/google/ar/core/CameraConfig.StereoCameraUsage)) or with a
-  depth sensor.
+  depth sensor. Comparing the two
+  pictures without ARCore would work while the phone stands still, but the wide and the ultrawide camera are only 17 mm apart and
+  roughly synchronized. Calculated, not measured: half a pixel of matching error at full ultrawide resolution is 8 cm of depth at 2 m
+  and 17 cm at 3 m.
 - **The pose model does not lower the ratings.** In front of a desk ARCore trusted 58% of its depth with the model running, and 53%
   and 62% in the steps before and after without it. The rate of new depth images did not drop either.
 

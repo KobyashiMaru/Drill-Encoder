@@ -44,6 +44,43 @@ What these show: ToF mode stays above 15 for at least 10 minutes. The model is s
 the conversion on the CPU more than the GPU, so on a hot phone both take about the same time. The 2D mode does
 everything in sequence and stays below 15.
 
+## Joint angles, in a test app
+
+Pixel 8, Android 16, 2026-12-28. **A separate test app without ARCore, so do not compare with the runs of Drill Encoder.** Camera at 30 pictures per second, phone lying still, plugged in but not
+charging, and also a Wi-Fi hotspot. Every run started with a skin of 33 °C. IPS counts pictures that got their angles. The values are medians or averages of 30 to 60 s.
+
+| Solution | Start: battery | Length | First 30 s | After 10 min | After 30 min | Lowest 30 s | Battery at the end |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Large HRNet + transformer | 30.9 °C | 30 min | 22.8 | **20.8** | 19.1 | 16.4 | 39.9 °C |
+| Large HRNet + transformer, at most 15 | 31.5 °C | 30 min | 14.8 | **14.9** | 14.8 | 14.7 | 39.9 °C |
+| Small HRNet + transformer | 31.2 °C | 30 min | 23.9 | **24.8** | 24.0 | 21.7 | 38.4 °C |
+| Small HRNet on the CPU + transformer | 31.3 °C | 10 min | 19.8 | **18.9** | | 16.8 | 36.6 °C |
+| Large HRNet + JAR | 31.2 °C | 10 min | 22.8 | **20.9** | | 20.7 | 36.9 °C |
+| YOLO + angle network | 29.1 °C | 10 min | 20.9 | **22.4** | | 20.7 | 35.3 °C |
+| YOLO + CNN | 31.2 °C | 10 min | 21.9 | **21.2** | | 20.8 | 36.6 °C |
+| YOLO + floor | 31.2 °C | 10 min | 23.9 | **20.7** | | 20.4 | 37.2 °C |
+| YOLO + floor, again | 31.1 °C | 10 min | 23.9 | **20.5** | | 19.8 | 36.6 °C |
+| YOLO + sensors | 31.4 °C | 10 min | 22.8 | **21.6** | | 21.3 | 36.6 °C |
+| YOLO + sensors, again | 31.0 °C | 10 min | 23.8 | **19.4** | | 18.7 | 36.3 °C |
+
+Without the hotspot, on 2026-12-27: the large HRNet 23.4 at the start and 21.5 after 10 minutes, the small one 21.9 and 24.8. What the solutions are, and their power, memory and accuracy:
+[benchmark report](reports/BENCHMARK_2026-12-27.md).
+
+### On battery, without a hotspot
+
+Pixel 8, Android 16, 2026-12-28, the same test app, 10 minutes each. The power is read from the battery. **Do not compare it with the table above:** there the phone was plugged in and a hotspot.
+
+| Solution | Start: battery, skin | First 30 s | Average of 10 min | Last minute | Lowest 30 s | Picture to angle | Whole phone | Battery and skin at the end |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Large HRNet + old transformer | 29.0 °C, 32.9 °C | 22.9 | 23.5 | 23.5 | 23.0 | 78 ms | 5.8 W | 35.7 °C, 41.4 °C |
+| **Large HRNet + new transformer** | 32.2 °C, 32.1 °C | 23.6 | **23.4** | 22.8 | 22.0 | 78 ms | 5.7 W | 36.8 °C, 41.9 °C |
+| The same, through the [model benchmark](model_benchmark.md) | 32.4 °C, 33.0 °C | 22.8 | **23.2** | 22.9 | 22.5 | 79 ms | 5.7 W | 36.0 °C, 41.4 °C |
+| Large HRNet + old transformer, again | 31.2 °C, 33.0 °C | 23.2 | 23.3 | 22.7 | 21.6 | 79 ms | 5.6 W | 36.1 °C, 41.5 °C |
+| Large HRNet + old transformer, YOLO on every picture | 31.7 °C, 31.8 °C | 10.9 | **11.7** | 11.9 | 11.3 | 171 ms | 5.5 W | 36.5 °C, 41.0 °C |
+
+The first run started with a battery that was 2 to 3 °C colder than in the others, so the old transformer ran again. The new transformer gets zeros for the values of the floor, so only its time counts
+([report](reports/RETRAIN_2026-12-28.md#on-the-phone)).
+
 ## With the body-size check
 
 Pixel 8, 2026-12-24, commit `f0f6ce8`, ToF mode with `yolov11n-640`, charging. One run each, medians of the first 30 s, from the same start as
