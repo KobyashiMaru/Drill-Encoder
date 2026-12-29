@@ -48,7 +48,7 @@ Shown / right of those shown, in percent. The first five rows are drawn movement
 | Two real athletes. These pictures also helped to choose the limits, so expect a little less | 44 / 76 | 37 / 77 | 35 / 76 |
 
 **Not good enough:** bent hips and knees from in front or behind, night and thick mist. That is why the mode says "Test version: side view works best".
-**Not tested:** real drill with measured angles, a rifle in real pictures, groups.
+**Not tested:** real drill with measured angles, a rifle in real pictures, groups, and speed and heat of the app on a phone ([TD-32](tech_debt.md)).
 
 ## Limits of this version
 

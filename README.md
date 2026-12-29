@@ -18,7 +18,7 @@ After 10 minutes the phone is hot and `yolov11n-640` still gives about 17. Condi
 
 ### Joint angles: speed and battery temperature
 
-**Since v0.3.0 the app shows joint angles** in [Pure-Vision mode](docs/pure_vision.md), with the first three solutions of this table. It takes at most 15 pictures per second, to stay cool. The table is the
+**Since v0.3.0 the app shows joint angles** in [Pure-Vision mode](docs/pure_vision.md), with the first three solutions of this table. It takes at most 15 pictures per second, to stay cool. Its speed in the app is not measured on a phone yet. The table is the
 comparison before the choice, in a separate test app without that limit on the same phone, 2026-12-28. IPS counts how many pictures per second get their angles.
 
 ![Angles per second and battery temperature over 30 minutes for a small and a large HRNet](docs/reports/img/half_hour.png)

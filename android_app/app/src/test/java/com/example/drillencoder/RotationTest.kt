@@ -38,6 +38,23 @@ class RotationChoiceNormalTest {
     }
 
     @Test
+    fun `labels turn against the phone, so that they stay upright for the user`() {
+        for (clockwise in listOf(0, 90, 180, 270)) {
+            val label = Rotation.ofLabels(Rotation.ofDevice(clockwise)).toInt()
+            assertEquals("phone turned by $clockwise", 0, (clockwise + label + 360) % 360)
+        }
+    }
+
+    @Test
+    fun `labels stand upright next to a person who stands upright`() {
+        // The preview shows the camera image turned by 90 degrees. The rest of the turn is what the person hangs askew
+        for (device in DEVICE_ROTATIONS) {
+            val person = 90 - Rotation.ofImage(device)
+            assertEquals("$device", (person + 360) % 360, (Rotation.ofLabels(device).toInt() + 360) % 360)
+        }
+    }
+
+    @Test
     fun `a phone that is not quite straight counts as the nearest position`() {
         for (straight in listOf(0, 90, 180, 270)) for (tilt in listOf(-40, -20, 20, 40)) {
             val orientation = (straight + tilt + 360) % 360

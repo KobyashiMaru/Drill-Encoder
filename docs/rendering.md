@@ -32,4 +32,5 @@ The activity is locked to portrait. An `OrientationEventListener` tracks how the
   upside down.
 - `Rotation.toCameraImage` turns the keypoints back to the sensor image after inference, because
   depth, `transformCoordinates2d` and `PreviewFit` all work in that space.
-- The back button, the IPS label and the console button turn with the phone. The console text does not.
+- The back button, the IPS label, the console button and the joint angles turn against the phone (`Rotation.ofLabels`), so that they
+  stay upright for the user. The console text and the hint do not turn.

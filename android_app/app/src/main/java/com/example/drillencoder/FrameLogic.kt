@@ -36,6 +36,14 @@ object Rotation {
         else -> 90
     }
 
+    /** Degrees to turn text on the screen clockwise so that it can be read. The screen itself stays in portrait. */
+    fun ofLabels(deviceRotation: Int): Float = when (deviceRotation) {
+        ROTATION_90 -> 90f
+        ROTATION_180 -> 180f
+        ROTATION_270 -> -90f
+        else -> 0f
+    }
+
     /**
      * Maps keypoints from the turned image that the model saw back to the camera image.
      *

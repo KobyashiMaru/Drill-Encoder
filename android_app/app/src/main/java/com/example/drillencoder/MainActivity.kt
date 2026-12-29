@@ -836,13 +836,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun rotateUI(rotation: Int) {
-        val angle = when (rotation) {
-            android.view.Surface.ROTATION_90 -> -90f
-            android.view.Surface.ROTATION_180 -> 180f
-            android.view.Surface.ROTATION_270 -> 90f
-            else -> 0f
-        }
-        
+        val angle = Rotation.ofLabels(rotation)
         overlayView.labelRotation = angle
 
         // Rotate UI elements

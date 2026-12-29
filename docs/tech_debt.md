@@ -27,6 +27,7 @@ used again.
 | TD-22 | In ToF mode the screen turns off during a drill, and the camera stops. | Only Pure-Vision mode sets `FLAG_KEEP_SCREEN_ON`. Seen on a Pixel 8 with a timeout of 60 s. |
 | TD-23 | Leaving 3D mode (home, screen lock) writes `SessionPausedException` to the log. 3D works again on return. | `MainActivity.onPause` pauses the ARCore session but not the `GLSurfaceView`, which goes on drawing. Seen on a Pixel 8. |
 | TD-14 | Depth errors other than "not ready yet" are invisible. | The `catch` around `acquireRawDepthImage16Bits` is empty. |
+| TD-33 | The start screen does not fit in landscape: the Open Camera button covers the menus. | `StartActivity` turns with the phone, but `activity_start.xml` is made for portrait. Seen on 2026-12-30, and v0.2.0 has it too. Hold the phone upright on this screen. |
 
 ## Measurement
 
@@ -35,6 +36,7 @@ used again.
 | TD-6 | Trace sections stay open when a stage throws, which shifts the later sections in Perfetto. | `PipelineProfiler.end` is not in a `finally` for `SESSION_UPDATE` and the depth and overlay stages. `SESSION_UPDATE` throws when the app is left ([TD-23](#reliability)). |
 | TD-7 | The `%` column of the profiler is misleading, and the thread labels are those of ToF mode. | Stages that skip frames are divided by the average of all frames. Phase D of the [IPS plan](plans/IPS_optimization_plan_v2.md). |
 | TD-19 | The IPS label is rounded up: at 3 inferences per second it shows 4. | `IpsCounter` answers with the first inference after a full second and does not divide by the time that passed. Use the profiler for benchmarks. |
+| TD-32 | Pure-Vision mode of v0.3.0 was never measured on a phone: speed, heat and battery in the app. Small HRNet and YOLO also lack the phone part of the [model benchmark](model_benchmark.md) with their new transformers. | No phone was at hand, and the owner decided on 2026-12-30 to release after the tests on the simulator. What is known: the same three joint model files ran on the GPU of a Pixel 8 in the [test app](benchmarks.md#joint-angles-in-a-test-app) with 20 IPS or more over 10 minutes, and the app needs 15. Next: `python3 scripts/model_bench.py small-hrnet-transformer-2 yolo-transformer-2 --phone`, then 10 minutes in the app. |
 
 ## Upkeep
 

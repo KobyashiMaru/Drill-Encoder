@@ -27,7 +27,7 @@ Every plan says which information it makes better, and where that stands against
   stays at 24.5 to 25 IPS.
 - **Hardly any 3D on a Pixel 8 in normal use.** ARCore needs a phone that moves slowly. On a stand there is none. Drills
   filmed from a stand need a phone with a depth sensor, or Pure-Vision mode ([TD-21](docs/tech_debt.md)).
-- **New in v0.3.0: Pure-Vision mode,** built and checked on a simulator. **Its speed in the app is not measured yet.** It shows the angles of elbows, shoulders, hips and knees of one person live, from the camera alone, so the phone can stand on a stand. The owner chose
+- **New in v0.3.0: Pure-Vision mode.** It was tested on a simulator. **Its speed and heat on a phone are not measured yet** ([TD-32](docs/tech_debt.md)). It shows the angles of elbows, shoulders, hips and knees of one person live, from the camera alone, so the phone can stand on a stand. The owner chose
   three solutions on 2026-12-30: large HRNet, small HRNet and YOLO, each with its own transformer ([how it works](docs/pure_vision.md), [plan](docs/plans/EXECUTION_PLAN_PURE_VISION.md)).
 - **Where it stands against the bar:** with the large HRNet, on new drawn movements by day seen from the side or at 45°, the app shows 50% of the hips and knees, and 86% of these are within 10°. On two real
   athletes it shows 44% of all angles, and 76% are right. **Below the bar:** bent hips and knees from in front or behind, night, thick mist. Only the large HRNet passes the
@@ -47,7 +47,7 @@ intrinsics (`70b98ee`), device rotation (`c9db00a`).
 | **v0.1.0** | ✅ Shipped | Initial YOLOv11-Pose + ARCore ToF pipeline; spec docs; startup animation; in-menu version display; touch-to-focus circle removed (ARCore limitation). |
 | **v0.1.1** | ✅ Shipped 2026-01-29 | AE/AF init hardened (spiral depth + robust warmup); adaptive device position; 3D intrinsics fix; skeleton render fix; IPS counter for benchmarking. |
 | **v0.2.0** | ✅ Shipped 2026-12-24 | YOLO on the GPU with overlapping frames, 24 to 30 IPS in ToF mode on a Pixel 8; YOLO11n and YOLO26n with an input of 640 or 416, chosen on the start screen; 3D distances that do not fit the body or are too old are dropped; unit and device tests. |
-| **v0.3.0** | 🚧 Built, waits for the test on a phone | Pure-Vision mode: live angles of 8 joints of one person from the camera alone, with three solutions to choose from; it replaces the 2D mode ("MiDaS"), and the skeleton lies on the person in all positions of the phone; choices on the start screen survive turning the phone. |
+| **v0.3.0** | ✅ Shipped 2026-12-30 | Pure-Vision mode: live angles of 8 joints of one person from the camera alone, with three solutions to choose from; it replaces the 2D mode ("MiDaS"), and the skeleton lies on the person in all positions of the phone; choices on the start screen survive turning the phone. |
 
 ## Implemented Features
 

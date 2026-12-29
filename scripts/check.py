@@ -29,7 +29,7 @@ MAP_LINES = 80
 
 # A gap that the owner knows about. The value is its entry in docs/tech_debt.md. When the gap is
 # fixed, the contracts check asks for the entry to be removed from this table.
-KNOWN_GAPS = {}
+KNOWN_GAPS = {f"model {name} without a benchmark": "TD-32" for name in ("lite30c.tflite", "trans2-small.tflite", "trans2-yolo.tflite")}
 
 PERSON = ["keypoints: List<Keypoint>"]
 KEYPOINT = ["x: Float", "y: Float", "conf: Float", "x3d: Float = 0f", "y3d: Float = 0f",

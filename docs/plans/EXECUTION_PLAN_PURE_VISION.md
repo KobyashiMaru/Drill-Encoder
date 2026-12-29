@@ -1,6 +1,7 @@
 # Pure-Vision mode in the app: execution plan for v0.3.0
 
 > **Status (2026-12-30): approved, with all three solutions.** The owner locked in the large HRNet, the small HRNet and YOLO, each with its new transformer, and asked for the release ([§2](#2-what-the-owner-decides)).
+> **Released on 2026-12-30 without step 3's measurement on a phone,** which the owner decided because no phone was at hand ([TD-32](../tech_debt.md)). 15 IPS for 10 minutes is still open.
 > How it works today: [pure vision](../pure_vision.md).
 > **Branch:** `IPS_improvement_dev`.
 > **Evidence:** [model benchmark](../model_benchmark.md), [the new training](../reports/RETRAIN_2026-12-28.md), [the phone](../reports/BENCHMARK_2026-12-27.md).
