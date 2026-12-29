@@ -1,5 +1,7 @@
 # Inference
 
+This page is about YOLO. The other models of Pure-Vision mode: [pure vision](pure_vision.md).
+
 `YoloDetector` turns a picture into a list of `Person`: `ImagePreparer` makes the input, the model runs, and
 `PoseDecoder` reads the output. Code: `YoloDetector.kt`, `ImagePreparer.kt` and `PoseDecoder.kt` in
 `android_app/app/src/main/java/com/example/drillencoder/`.
@@ -44,13 +46,16 @@ The weights are stored with 16 bits. The GPU calculates with 16 bits anyway.
 from 0 to 1. The caller passes the rotation and never turns the bitmap itself. All buffers are used again.
 
 In ToF mode the preparation runs on its own thread while the model works on the picture before
-([threads](architecture.md#data-flow-and-threads)). `YoloDetector.detect` with a bitmap does both in sequence, for the
-2D mode and for tests.
+([threads](architecture.md#data-flow-and-threads)). `YoloDetector.detect` with a bitmap does both in sequence, for
+tests.
+
+`ImagePreparer.prepareCutOut` cuts out a part instead, enlarges it, and fills what lies outside of the picture with one gray value. The joint models of
+[Pure-Vision mode](pure_vision.md) need that.
 
 ## Hardware
 
-`YoloDetector` tries the GPU, and takes the CPU with 4 threads if anything fails until the interpreter is built.
-`YoloDetector.hardware` says which one it is. The log has it too ("yolov11n-640.tflite runs on the GPU"), and so has the
+`ModelRunner` tries the GPU, and takes the CPU with 4 threads if anything fails until the interpreter is built.
+`hardware` says which one it is. The log has it too, under the tag `ModelRunner` ("yolov11n-640.tflite runs on the GPU"), and so has the
 message after loading.
 
 - **First start:** the GPU driver compiles the model, which takes 3 to 8 s. The result is kept in the app's code
@@ -65,4 +70,4 @@ In `PoseDecoder.decode`:
 - A candidate needs a score above 0.3. NMS then removes boxes that overlap a better one by more than
   0.5 IoU.
 - Keypoints come out as the model gives them. They can lie slightly outside 0..1.
-- Consumers apply their own keypoint confidence: 0.3 for depth, 0.5 for drawing.
+- Consumers apply their own keypoint confidence: 0.3 for depth, 0.5 for drawing in ToF mode, 0.3 in Pure-Vision mode.

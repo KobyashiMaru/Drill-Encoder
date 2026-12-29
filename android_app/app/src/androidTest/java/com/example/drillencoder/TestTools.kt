@@ -89,7 +89,7 @@ data class Yuv(val y: Int, val u: Int, val v: Int) {
  */
 class FakeCameraImage(
     private val w: Int, private val h: Int, yPadding: Int = 0, colorPadding: Int = 0, pixelStride: Int = 2,
-    color: (x: Int, y: Int) -> Yuv
+    private val info: ImageInfo? = null, color: (x: Int, y: Int) -> Yuv
 ) : ImageProxy {
     private class Plane(private val data: ByteBuffer, private val row: Int, private val pixel: Int) : ImageProxy.PlaneProxy {
         override fun getRowStride() = row
@@ -117,10 +117,15 @@ class FakeCameraImage(
     override fun getFormat() = ImageFormat.YUV_420_888
     override fun getCropRect() = Rect(0, 0, w, h)
     override fun setCropRect(rect: Rect?) = Unit
-    override fun getImageInfo(): ImageInfo = throw UnsupportedOperationException()
+    override fun getImageInfo(): ImageInfo = info ?: throw UnsupportedOperationException()
     @ExperimentalGetImage
     override fun getImage(): Image? = null
-    override fun close() = Unit
+    var closed = false
+        private set
+
+    override fun close() {
+        closed = true
+    }
 }
 
 /** Runs [test] with a real image of Android's own class, as ARCore gives it. */

@@ -165,3 +165,76 @@ class OverlayViewEdgeTest {
         assertColor(Color.RED, image.getPixel(100, 200))
     }
 }
+
+class OverlayAnglesTest {
+    private val white = { color: Int -> Color.red(color) > 200 && Color.green(color) > 200 && Color.blue(color) > 200 }
+
+    /** Left and right hip and knee, the left ones on the right side of the picture. */
+    private val legs = person(11 to Keypoint(0.6f, 0.3f, 0.9f), 12 to Keypoint(0.4f, 0.3f, 0.9f), 13 to Keypoint(0.6f, 0.7f, 0.9f), 14 to Keypoint(0.4f, 0.7f, 0.9f))
+    private fun angles(degrees: Float = 128f, shown: (Int) -> Boolean = { true }) = BodyAngles(FloatArray(8) { degrees }, FloatArray(8), BooleanArray(8, shown))
+
+    private fun OverlayView.show(angles: BodyAngles?, person: Person = legs): Bitmap {
+        onMain { setResults(listOf(person), angles) }
+        return draw(1000, 1000)
+    }
+
+    private fun Bitmap.part(left: Int, top: Int, width: Int, height: Int) = Bitmap.createBitmap(this, left, top, width, height)
+
+    @Test
+    fun angles_stand_beside_the_joints_away_from_the_body() {
+        val image = view().show(angles())
+        for ((x, y) in listOf(620 to 250, 280 to 250, 620 to 650, 280 to 650)) assertTrue("$x, $y", image.part(x, y, 100, 100).count(white) > 20)
+        assertEquals("between the legs", 0, image.part(420, 400, 160, 200).count(white))
+    }
+
+    @Test
+    fun an_angle_that_is_not_sure_shows_a_dash() {
+        val sure = view().show(angles())
+        val dash = view().show(angles { it != 4 })
+        assertTrue(dash.part(620, 250, 100, 100).count(white) in 1 until sure.part(620, 250, 100, 100).count(white))
+        assertEquals(sure.part(620, 650, 100, 100).count(white), dash.part(620, 650, 100, 100).count(white))
+    }
+
+    @Test
+    fun without_angles_only_the_skeleton_is_drawn() {
+        assertEquals(0, view().show(null).count(white))
+    }
+
+    @Test
+    fun the_next_picture_without_angles_removes_them() {
+        val view = view()
+        view.show(angles())
+        assertEquals(0, view.show(null).count(white))
+    }
+
+    @Test
+    fun joints_that_are_not_sure_get_no_angle() {
+        assertEquals(0, view().show(angles(), person(11 to Keypoint(0.6f, 0.3f, 0.2f))).count(white))
+    }
+
+    @Test
+    fun the_limit_for_joints_can_be_lower() {
+        val view = view()
+        val faint = person(11 to Keypoint(0.6f, 0.3f, 0.4f))
+        assertTrue(view.show(angles(), faint).isEmpty())
+        onMain { view.minConfidence = 0.3f }
+        assertTrue(view.show(angles(), faint).count(white) > 20)
+    }
+
+    @Test
+    fun impossible_angles_do_not_break_it() {
+        for (degrees in listOf(-5f, 0f, 180.4f, 250f)) assertTrue(view().show(angles(degrees)).count(white) > 20)
+    }
+
+    @Test
+    fun angles_can_be_read_when_the_phone_is_held_sideways() {
+        val view = view()
+        onMain { view.labelRotation = 90f }
+        val image = view.show(angles())
+        val back = { color: Int -> Color.alpha(color) in 100..200 }
+        val upright = view().show(angles())
+        // The dark field behind the number is wide when upright, and tall when turned
+        assertTrue(upright.part(620, 295, 200, 10).count(back) > upright.part(660, 200, 10, 200).count(back))
+        assertTrue(image.part(620, 295, 200, 10).count(back) < image.part(660, 200, 10, 200).count(back))
+    }
+}

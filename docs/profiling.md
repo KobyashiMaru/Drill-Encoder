@@ -23,7 +23,7 @@ adb shell dumpsys thermalservice | grep -E "Thermal Status|VIRTUAL-SKIN,"      #
 Start the capture **before** the app. The model and its hardware are logged once, at startup.
 
 ```bash
-adb logcat -c && adb logcat -s PipelineProfiler:D YoloDetector:D DrillEncoder:W > capture.log
+adb logcat -c && adb logcat -s PipelineProfiler:D ModelRunner:D DrillEncoder:W > capture.log
 ```
 
 The tag of `MainActivity` is `DrillEncoder`. Then:
@@ -39,19 +39,21 @@ Add the result to [benchmarks](benchmarks.md).
 | S1 | ToF | Empty room | 60 s | Cost of the GL thread and depth |
 | S2 | ToF | One person standing at 1.5 m | 60 s | Normal load |
 | S3 | ToF | One person walking | 30 s | Depth misses |
-| S4 | 2D | One person standing at 1.5 m | 60 s | Inference without depth |
+| S4 | Pure Vision | One person moving, in full view | 10 min | Speed and heat of a whole practice |
 | S5 | ToF | S2 with the on-screen console open | 30 s | Cost of the console |
 
 ## Read the result
 
 - In ToF mode `FRAME_TOTAL`, `YUV_TO_RGB` + `YOLO_PREPROCESS`, and `INFERENCE_TOTAL` run at the same time. IPS is about
-  1000 / the longest of the three, and at most 30, the rate of the ARCore camera. In 2D mode everything is in sequence.
+  1000 / the longest of the three, and at most 30, the rate of the ARCore camera. In Pure-Vision mode
+  `FRAME_TOTAL` (conversion and cut-out) and `INFERENCE_TOTAL` run at the same time, and the app takes at most 15 pictures per second.
 - Ignore the `%` column of the raw log ([TD-7](tech_debt.md)).
 - A peak of more than 3× the average points to garbage collection, a sensor gap or driver scheduling.
 
 | You see | Likely cause | Next |
 | --- | --- | --- |
-| `YOLO_INFERENCE` above 100 ms | The model runs on the CPU | The log line of `YoloDetector` with the reason |
+| `YOLO_INFERENCE` above 100 ms | The model runs on the CPU | The log line of `ModelRunner` with the reason |
+| `JOINT_INFERENCE` above 60 ms | The joint model runs on the CPU, or the phone is hot | The log line of `ModelRunner` |
 | `YOLO_PREPROCESS` above 15 ms | A slow core, or something in `ImagePreparer` that is made anew for each picture | Perfetto |
 | `ACQUIRE_DEPTH` above 20 ms | The GL thread waits for the depth sensor | Acquire depth on another thread |
 | `YUV_TO_RGB` + `YOLO_PREPROCESS` above `INFERENCE_TOTAL` | Preparing the picture holds the model up | A faster conversion ([TD-12](tech_debt.md)) |

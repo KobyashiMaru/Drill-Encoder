@@ -3,16 +3,21 @@ package com.example.drillencoder
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.hardware.camera2.CameraCharacteristics
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
-import androidx.camera.core.MeteringPointFactory
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.app.ActivityCompat
@@ -22,6 +27,7 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
     private lateinit var overlayView: OverlayView
@@ -29,7 +35,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var previewView: PreviewView
     @Volatile
     private var yoloDetector: YoloDetector? = null // null until the model is loaded
-    private val cameraExecutor = Executors.newSingleThreadExecutor()
+    private var pureVision: PureVision? = null // only in Pure-Vision mode
+    private var cameraTurn = 90 // degrees to turn the camera image clockwise for the screen
     private lateinit var yuvConverter: YuvToRgbConverter
     private var bitmapBuffer: Bitmap? = null
 
@@ -65,7 +72,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         yuvConverter = YuvToRgbConverter(this)
-        loadModel()
+        if (isToF()) loadModel()
 
         val btnToggleConsole = findViewById<android.widget.Button>(R.id.btnToggleConsole)
         val consoleScrollView = findViewById<android.widget.ScrollView>(R.id.consoleScrollView)
@@ -93,7 +100,7 @@ class MainActivity : AppCompatActivity() {
             else -> "yolov11n-640.tflite"
         }
         logToConsole("Loading $modelFilename. The first time takes a few seconds.")
-        inferenceExecutor().execute {
+        processingExecutor.execute {
             try {
                 val detector = YoloDetector(this, modelFilename)
                 yoloDetector = detector
@@ -113,9 +120,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun isToF() = intent.getStringExtra("INFERENCE_METHOD") == "ToF"
 
-    /** The one thread that may touch the detector. */
-    private fun inferenceExecutor() = if (isToF()) processingExecutor else cameraExecutor
-
     private fun logToConsole(message: String) {
         val tvConsole = findViewById<android.widget.TextView>(R.id.tvConsole)
         val consoleScrollView = findViewById<android.widget.ScrollView>(R.id.consoleScrollView)
@@ -126,128 +130,122 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-    private fun startCamera() {
-        val cameraProviderFuture = ProcessCameraProvider.getInstance(this)
-
-        cameraProviderFuture.addListener({
-            val cameraProvider: ProcessCameraProvider = cameraProviderFuture.get()
-
-            val preview = Preview.Builder()
-                .build()
-                .also {
-                    it.setSurfaceProvider(previewView.surfaceProvider)
-                }
-
-            val imageAnalyzer = ImageAnalysis.Builder()
-                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                .build()
-                .also {
-                    it.setAnalyzer(cameraExecutor) { imageProxy ->
-                        val detector = yoloDetector
-                        if (detector == null) { // the model could not be loaded
-                            imageProxy.close()
-                            return@setAnalyzer
-                        }
-                        PipelineProfiler.begin(PipelineProfiler.Stage.FRAME_TOTAL)
-                        try {
-                        // Efficient YUV -> RGB Conversion
-                        if (bitmapBuffer == null || bitmapBuffer?.width != imageProxy.width || bitmapBuffer?.height != imageProxy.height) {
-                            bitmapBuffer = Bitmap.createBitmap(imageProxy.width, imageProxy.height, Bitmap.Config.ARGB_8888)
-                        }
-
-                        PipelineProfiler.begin(PipelineProfiler.Stage.YUV_TO_RGB)
-                        yuvConverter.yuvToRgb(imageProxy, bitmapBuffer!!)
-                        PipelineProfiler.end(PipelineProfiler.Stage.YUV_TO_RGB)
-                        
-                        // Adaptive: Use Current Device Rotation Logic
-                        // If locked to Portrait, imageProxy.imageInfo.rotationDegrees is always 90 (Back Cam).
-                        // We need to override this based on currentDeviceRotation.
-                        val deviceRotation = currentDeviceRotation
-                        val sensorRotation = imageProxy.imageInfo.rotationDegrees
-                        
-                        val rotationDegrees = Rotation.ofImage(deviceRotation, portrait = sensorRotation)
-                        
-                        val bitmapToProcess = bitmapBuffer!!
-                        
-                        try {
-                            PipelineProfiler.begin(PipelineProfiler.Stage.INFERENCE_TOTAL)
-                            val results = detector.detect(bitmapToProcess, rotationDegrees)
-                            PipelineProfiler.end(PipelineProfiler.Stage.INFERENCE_TOTAL)
-                            PipelineProfiler.begin(PipelineProfiler.Stage.OVERLAY_POST)
-                            runOnUiThread {
-                                overlayView.setResults(results)
-
-                                // IPS Counter Update
-                                ipsCounter.count(System.currentTimeMillis())?.let { ips ->
-                                    val tvIps = findViewById<android.widget.TextView>(R.id.tvIps)
-                                    tvIps.text = "IPS: $ips"
-                                }
-                                
-                                // Log keypoints if console is visible
-                                if (findViewById<android.view.View>(R.id.consoleScrollView).visibility == android.view.View.VISIBLE) {
-                                    if (results.isNotEmpty()) {
-                                        val sb = StringBuilder()
-                                        sb.append("Detected ${results.size} person(s):\n")
-                                        results.forEachIndexed { index, person ->
-                                            sb.append("Person $index:\n")
-                                            person.keypoints.forEachIndexed { kIndex, kpt ->
-                                                if (kpt.conf > 0.3f) {
-                                                    sb.append("  Kpt $kIndex: (${String.format("%.2f", kpt.x)}, ${String.format("%.2f", kpt.y)}) Conf: ${String.format("%.2f", kpt.conf)}\n")
-                                                }
-                                            }
-                                        }
-                                        logToConsole(sb.toString())
-                                    }
-                                }
-                            }
-                            PipelineProfiler.end(PipelineProfiler.Stage.OVERLAY_POST)
-                        } catch (e: Exception) {
-                            Log.e(TAG, "Error detecting", e)
-                            runOnUiThread { logToConsole("Error detecting: ${e.message}") }
-                        } finally {
-                            imageProxy.close()
-                        }
-                        } finally {
-                            PipelineProfiler.end(PipelineProfiler.Stage.FRAME_TOTAL)
-                            PipelineProfiler.frameComplete()
-                        }
-                    }
-                }
-
-            val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
-
-            try {
-                cameraProvider.unbindAll()
-                val camera = cameraProvider.bindToLifecycle(
-                    this, cameraSelector, preview, imageAnalyzer
-                )
-                
-                // Set up touch to focus (using ACTION_UP as requested)
-                overlayView.setOnTouchListener { _, event ->
-                    if (event.action == android.view.MotionEvent.ACTION_UP) {
-                        val meteringPointFactory = previewView.meteringPointFactory
-                        val point = meteringPointFactory.createPoint(event.x, event.y)
-                        val action = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF)
-                            .setAutoCancelDuration(3, TimeUnit.SECONDS)
-                            .build()
-                        
-                        try {
-                            camera.cameraControl.startFocusAndMetering(action)
-                            // Show focus ring
-                             showFocusRing(event.x, event.y)
-                        } catch (e: Exception) {
-                            Log.e(TAG, "Error adding focus metering", e)
-                        }
-                    }
-                    true // Consume the event
-                }
-            } catch (exc: Exception) {
-                Log.e(TAG, "Use case binding failed", exc)
+    /** Pure-Vision mode: joints and angles from the camera alone. [PureVision] does the work, this shows it. */
+    private fun startPureVision() {
+        val solution = Solution.named(intent.getStringExtra("MODEL_TYPE"))
+        // The phone stands on a stand and nobody touches it during a drill
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        findViewById<android.view.View>(R.id.tvHint).visibility = android.view.View.VISIBLE
+        overlayView.minConfidence = 0.3f // the joint models of this mode are less sure of joints that are right
+        overlayView.setResults(emptyList())
+        logToConsole("Loading ${solution.title}. The first time takes a few seconds.")
+        val vision = PureVision(this, solution, object : PureVision.Listener {
+            override fun onReady(hardware: String) = runOnUiThread {
+                Toast.makeText(this@MainActivity, "Model loaded: ${solution.title} ($hardware)", Toast.LENGTH_SHORT).show()
+                logToConsole("Model loaded: ${solution.title} on the $hardware")
             }
 
+            override fun onPicture(pose: MeasuredPose?, width: Int, height: Int) {
+                PipelineProfiler.begin(PipelineProfiler.Stage.OVERLAY_POST)
+                runOnUiThread { showPose(pose, width, height) }
+                PipelineProfiler.end(PipelineProfiler.Stage.OVERLAY_POST)
+            }
+
+            override fun onProblem(what: String, problem: Throwable) {
+                Log.e(TAG, what, problem)
+                runOnUiThread { logToConsole("$what: ${problem.message}") }
+            }
+        })
+        vision.deviceRotation = currentDeviceRotation
+        pureVision = vision
+
+        val cameraProviderFuture = ProcessCameraProvider.getInstance(this)
+        cameraProviderFuture.addListener({
+            try {
+                bindCamera(cameraProviderFuture.get(), vision)
+            } catch (exc: Exception) {
+                Log.e(TAG, "Use case binding failed", exc)
+                logToConsole("The camera did not start: ${exc.message}")
+            }
         }, ContextCompat.getMainExecutor(this))
     }
-    
+
+    private fun bindCamera(cameraProvider: ProcessCameraProvider, vision: PureVision) {
+        // Preview and pictures have to show the same part of the world, or the skeleton is beside the person
+        val shape = ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).build()
+        val preview = Preview.Builder()
+            .setResolutionSelector(shape)
+            .setTargetFrameRate(android.util.Range(30, 30)) // steady also in a dark room, and less blur
+            .build()
+            .also { it.setSurfaceProvider(previewView.surfaceProvider) }
+        val pictures = ImageAnalysis.Builder()
+            .setResolutionSelector(ResolutionSelector.Builder()
+                .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                .setResolutionStrategy(ResolutionStrategy(android.util.Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+                .build())
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .build()
+            .also { it.setAnalyzer(vision.cameraExecutor, vision::take) }
+
+        cameraProvider.unbindAll()
+        val camera = cameraProvider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, pictures)
+        cameraTurn = camera.cameraInfo.getSensorRotationDegrees(android.view.Surface.ROTATION_0)
+        readLens(camera, vision)
+
+        overlayView.setOnTouchListener { _, event ->
+            if (event.action == android.view.MotionEvent.ACTION_UP) focusOn(camera, event.x, event.y)
+            true // Consume the event
+        }
+    }
+
+    /** The focal length, from what Android knows about the camera. Without it the usual one stays. */
+    @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
+    private fun readLens(camera: Camera, vision: PureVision) {
+        try {
+            val info = Camera2CameraInfo.from(camera.cameraInfo)
+            val focal = info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull() ?: return
+            val sensor = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE) ?: return
+            val all = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE) ?: return
+            val active = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) ?: return
+            vision.focalPixels = { width, height ->
+                CameraGeometry.focalPixels(focal, sensor.width, all.width, active.width(), active.height(), width, height)
+            }
+            logToConsole("Focal length: ${vision.focalPixels(640, 480).toInt()} px at 640x480")
+        } catch (e: Exception) {
+            Log.w(TAG, "No data about the lens", e)
+        }
+    }
+
+    private fun focusOn(camera: Camera, x: Float, y: Float) {
+        val action = FocusMeteringAction.Builder(previewView.meteringPointFactory.createPoint(x, y), FocusMeteringAction.FLAG_AF)
+            .setAutoCancelDuration(3, TimeUnit.SECONDS)
+            .build()
+        try {
+            camera.cameraControl.startFocusAndMetering(action)
+            showFocusRing(x, y)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error adding focus metering", e)
+        }
+    }
+
+    /** Main thread: draws the joints and angles of one picture of Pure-Vision mode. */
+    private fun showPose(pose: MeasuredPose?, width: Int, height: Int) {
+        if (pose == null) {
+            overlayView.setResults(emptyList())
+        } else {
+            overlayView.setResults(listOf(PreviewFit.toView(pose.person, width, height, cameraTurn, previewView.width, previewView.height)), pose.angles)
+        }
+        ipsCounter.count(System.currentTimeMillis())?.let { ips ->
+            findViewById<android.widget.TextView>(R.id.tvIps).text = "IPS: $ips"
+            // Once a second, so that it can be read
+            if (pose != null && findViewById<android.view.View>(R.id.consoleScrollView).visibility == android.view.View.VISIBLE) {
+                logToConsole(BodyAngle.all.withIndex().joinToString("  ") { (i, angle) ->
+                    "${angle.label} ${if (pose.angles.shown[i]) "${pose.angles.degrees[i].roundToInt()}°" else "–"}"
+                })
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         if (session != null) {
@@ -730,17 +728,12 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
         // Close the detector on its own thread, after the pictures that are still on their way
         val closeDetector = Runnable { yoloDetector?.close(); yoloDetector = null }
-        if (isToF()) {
-            prepareExecutor.execute {
-                processingExecutor.execute(closeDetector)
-                processingExecutor.shutdown()
-            }
-        } else {
-            cameraExecutor.execute(closeDetector)
+        prepareExecutor.execute {
+            processingExecutor.execute(closeDetector)
             processingExecutor.shutdown()
         }
         prepareExecutor.shutdown()
-        cameraExecutor.shutdown()
+        pureVision?.close()
     }
 
     override fun onPause() {
@@ -751,12 +744,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
     
-    // Override startCamera to choose based on intent
     private fun chooseCameraMethod() {
-        if (isToF()) {
-            startARCoreSession()
-        } else {
-            startCamera()
+        when (intent.getStringExtra("INFERENCE_METHOD")) {
+            "ToF" -> startARCoreSession()
+            "Pure Vision" -> startPureVision()
+            else -> startPureVision() // it needs nothing that a phone may lack
         }
     }
 
@@ -833,6 +825,7 @@ class MainActivity : AppCompatActivity() {
 
                 if (newRotation != currentDeviceRotation) {
                     currentDeviceRotation = newRotation
+                    pureVision?.deviceRotation = newRotation
                     rotateUI(newRotation)
                 }
             }
@@ -850,6 +843,8 @@ class MainActivity : AppCompatActivity() {
             else -> 0f
         }
         
+        overlayView.labelRotation = angle
+
         // Rotate UI elements
         val btnBack = findViewById<android.view.View>(R.id.btnBack)
         val tvIps = findViewById<android.widget.TextView>(R.id.tvIps)

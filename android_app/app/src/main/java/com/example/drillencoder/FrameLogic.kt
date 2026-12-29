@@ -67,6 +67,33 @@ object Rotation {
         }
 }
 
+/**
+ * Where a point of the camera image is on the screen when the preview fills the view, as `PreviewView` does it: centered,
+ * and what does not fit is cut off.
+ */
+object PreviewFit {
+    /**
+     * @param person coordinates 0..1 of the camera image
+     * @param width size of the camera image, before turning
+     * @param rotation degrees to turn the camera image clockwise so that it is upright on the screen
+     * @return a new person with coordinates 0..1 of the view. Outside of that is what the view cuts off
+     */
+    fun toView(person: Person, width: Int, height: Int, rotation: Int, viewWidth: Int, viewHeight: Int): Person {
+        if (viewWidth <= 0 || viewHeight <= 0) return person
+        val turned = rotation == 90 || rotation == 270
+        val w = if (turned) height else width
+        val h = if (turned) width else height
+        val scale = maxOf(viewWidth / w.toFloat(), viewHeight / h.toFloat())
+        val shareX = w * scale / viewWidth
+        val shareY = h * scale / viewHeight
+        return Person(person.keypoints.map { kpt ->
+            val x = when (rotation) { 90 -> 1 - kpt.y; 180 -> 1 - kpt.x; 270 -> kpt.y; else -> kpt.x }
+            val y = when (rotation) { 90 -> kpt.x; 180 -> 1 - kpt.y; 270 -> 1 - kpt.x; else -> kpt.y }
+            Keypoint((x - 0.5f) * shareX + 0.5f, (y - 0.5f) * shareY + 0.5f, kpt.conf)
+        })
+    }
+}
+
 /** Decides when the depth sensor has started to give usable depth. */
 object Warmup {
     private const val ZONE_RADIUS = 25 // 51x51 pixels

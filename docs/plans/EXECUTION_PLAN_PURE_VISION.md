@@ -1,6 +1,7 @@
 # Pure-Vision mode in the app: execution plan for v0.3.0
 
-> **Status (2026-12-28): waits for the owner's review.** No app code is changed yet. Five decisions are open ([§2](#2-what-the-owner-decides)).
+> **Status (2026-12-30): approved, with all three solutions.** The owner locked in the large HRNet, the small HRNet and YOLO, each with its new transformer, and asked for the release ([§2](#2-what-the-owner-decides)).
+> How it works today: [pure vision](../pure_vision.md).
 > **Branch:** `IPS_improvement_dev`.
 > **Evidence:** [model benchmark](../model_benchmark.md), [the new training](../reports/RETRAIN_2026-12-28.md), [the phone](../reports/BENCHMARK_2026-12-27.md).
 > **Comes from:** S2 to S4 of the [angle plan](EXECUTION_PLAN_ANGLES.md#3-the-change), in the [order of 2026-12-28](EXECUTION_PLAN_ANGLES.md#the-order-since-the-evening-of-2026-12-28).
@@ -13,6 +14,18 @@ person moves. An angle that is not sure enough shows a dash.
 This is the first time that the app itself gives the information of the [goal](../../ROADMAP.md#goal-and-quality-bar): the pose and its angles.
 
 ## 2. What the owner decides
+
+**Decided on 2026-12-30** with "lock in all 3, push the branch and merge back to main. Then release the app":
+
+| | Decision |
+| --- | --- |
+| D1 | **All three solutions.** The recommendation was two. The large HRNet is the default |
+| D2 | As recommended: "Pure Vision" takes the place of "MiDaS", and the model menu lists the solutions |
+| D3 | As recommended: without ARCore |
+| D4 | **(a) Publish all three, and name the sources and licences** in the [app](../../THIRD_PARTY.md) and the repository. The recommendation was (b) if others may use the app |
+| D5 | As recommended: "Test version: side view works best", and a dash for what is not sure |
+
+What was known before the decision:
 
 ### D1. Which solutions go into the app
 

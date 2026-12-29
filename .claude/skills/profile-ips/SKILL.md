@@ -18,7 +18,7 @@ The goal is a row in `docs/benchmarks.md` that a later run can be compared with.
    minutes per run. Tell the owner the total time before you start.
 
    ```bash
-   adb logcat -c && adb logcat -s PipelineProfiler:D YoloDetector:D DrillEncoder:W > capture.log
+   adb logcat -c && adb logcat -s PipelineProfiler:D ModelRunner:D DrillEncoder:W > capture.log
    ```
 
 3. Summarize:

@@ -5,8 +5,8 @@ what is true today, read the topic docs.
 
 | Plan | Status |
 | --- | --- |
-| [Pure-Vision mode, v0.3.0](EXECUTION_PLAN_PURE_VISION.md) | **Waits for the owner's review.** Live joint angles from the camera alone, with the solutions of the [model benchmark](../model_benchmark.md) |
-| [Trusted joint angles](EXECUTION_PLAN_ANGLES.md) | **Approved 2026-12-28.** S1 is done and reached its marks partly, S0 ([filming sheet](S0_FILMING_SHEET.pdf)) waits until the rifle is trained too. Next: the owner chooses the solutions for v0.3.0 |
+| [Pure-Vision mode, v0.3.0](EXECUTION_PLAN_PURE_VISION.md) | **Approved 2026-12-30**, with all three solutions. Live joint angles from the camera alone ([pure vision](../pure_vision.md)) |
+| [Trusted joint angles](EXECUTION_PLAN_ANGLES.md) | **Approved 2026-12-28.** S1 is done and reached its marks partly, S0 ([filming sheet](S0_FILMING_SHEET.pdf)) waits until the rifle is trained too. S2 to S4 became the plan above |
 | [Body-size check](EXECUTION_PLAN_BODY_SIZE.md) | Done 2026-12-24. Distances checked against the floor, not with a tape. **A close object during a fast turn is open** |
 | [Trusted depth](EXECUTION_PLAN_DEPTH_TRUST.md) | Done 2026-12-23. Its open step S5 was done in the plan above |
 | [IPS v3: GPU, overlapping frames, four models](EXECUTION_PLAN_IPS_V3.md) | Done 2026-12-23. The goal is reached in ToF mode. Open: a person at a measured 10 m, and the skeleton in the other landscape position |

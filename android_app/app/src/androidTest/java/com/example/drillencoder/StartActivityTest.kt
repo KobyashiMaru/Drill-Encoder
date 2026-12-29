@@ -13,6 +13,7 @@ import org.junit.Test
 private val ALL = listOf("yolov11n-640", "yolov11n-416", "yolov26n-640", "yolov26n-416")
 private val FIRST = ALL.first()
 private val LAST = ALL.last()
+private val SOLUTIONS = listOf("Large HRNet + Transformer", "Small HRNet + Transformer", "YOLO Pose + Transformer")
 
 private fun StartScreen.lastChoice() = cameraScreens.last().let { it.getStringExtra("MODEL_TYPE") to it.getStringExtra("INFERENCE_METHOD") }
 
@@ -25,7 +26,26 @@ class StartActivityNormalTest {
     @Test
     fun the_menus_offer_four_models_and_two_modes() {
         assertEquals(ALL, screen.options(screen.model))
-        assertEquals(listOf("ToF", "MiDaS"), screen.options(screen.mode))
+        assertEquals(listOf("ToF", "Pure Vision"), screen.options(screen.mode))
+    }
+
+    @Test
+    fun pure_vision_offers_its_three_solutions() {
+        screen.choose(screen.mode, "Pure Vision")
+        assertEquals(SOLUTIONS, screen.options(screen.model))
+        assertEquals("nothing is chosen for the user", "", screen.model.text.toString())
+        screen.choose(screen.mode, "ToF")
+        assertEquals(ALL, screen.options(screen.model))
+    }
+
+    @Test
+    fun a_model_that_the_mode_does_not_have_makes_way_for_the_first_one() {
+        screen.choose(screen.model, LAST)
+        screen.choose(screen.mode, "Pure Vision")
+        assertEquals(SOLUTIONS.first(), screen.model.text.toString())
+        assertTrue(screen.open.isEnabled)
+        screen.choose(screen.mode, "ToF")
+        assertEquals(FIRST, screen.model.text.toString())
     }
 
     @Test
@@ -60,13 +80,13 @@ class StartActivityNormalTest {
 
     @Test
     fun every_combination_reaches_the_camera_screen() {
-        for (model in ALL) for (mode in listOf("ToF", "MiDaS")) {
-            screen.choose(screen.model, model)
+        for ((mode, models) in listOf("ToF" to ALL, "Pure Vision" to SOLUTIONS)) for (model in models) {
             screen.choose(screen.mode, mode)
+            screen.choose(screen.model, model)
             screen.tapOpen()
             assertEquals(model to mode, screen.lastChoice())
         }
-        assertEquals(8, screen.cameraScreens.size)
+        assertEquals(7, screen.cameraScreens.size)
     }
 
     @Test
@@ -139,20 +159,24 @@ class StartActivityEdgeTest {
     }
 
     @Test
-    fun TD_20_after_turning_the_phone_the_choices_show_but_the_button_is_off() {
-        screen.choose(screen.model, LAST)
-        screen.choose(screen.mode, "MiDaS")
+    fun after_turning_the_phone_the_choices_still_count() {
+        screen.choose(screen.mode, "Pure Vision")
+        screen.choose(screen.model, SOLUTIONS.last())
         screen.recreate()
-        assertEquals(LAST, screen.model.text.toString())
-        assertEquals("MiDaS", screen.mode.text.toString())
-        assertFalse("right would be: on", screen.open.isEnabled)
+        assertEquals(SOLUTIONS.last(), screen.model.text.toString())
+        assertEquals("Pure Vision", screen.mode.text.toString())
+        assertTrue(screen.open.isEnabled)
     }
 
     @Test
-    fun TD_20_after_turning_the_phone_a_menu_offers_only_the_last_choice() {
+    fun after_turning_the_phone_the_menus_still_offer_everything() {
         screen.choose(screen.model, LAST)
         screen.recreate()
-        assertEquals("right would be: all", listOf(LAST), screen.options(screen.model))
+        assertEquals(ALL, screen.options(screen.model))
+        screen.choose(screen.mode, "Pure Vision")
+        screen.recreate()
+        assertEquals(SOLUTIONS, screen.options(screen.model))
+        assertEquals(2, screen.options(screen.mode).size)
     }
 
     @Test

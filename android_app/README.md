@@ -1,6 +1,6 @@
 # Drill Encoder Android App
 
-This is an Android application that uses a YOLOv11 or YOLO26 pose model to detect human poses and draw skeleton joints on the camera feed.
+This is an Android application that detects human poses, draws the skeleton on the camera feed, and measures: 3D joints in ToF mode, joint angles in Pure-Vision mode.
 
 ## Prerequisites
 
@@ -16,7 +16,13 @@ This is an Android application that uses a YOLOv11 or YOLO26 pose model to detec
 
 ## Model
 
-The start screen offers four models: `yolov11n-640`, `yolov11n-416`, `yolov26n-640` and `yolov26n-416`. The number is the
+First pick the mode, then the model.
+
+**Pure Vision** measures the angles of elbows, shoulders, hips and knees of one person, from the camera alone. Put the phone on a stand, about 1.3 m high, with the whole person in the picture. The view from the
+side works best. A dash means that the angle is not sure enough. The models are `Large HRNet + Transformer` (the most exact), `Small HRNet + Transformer` (stays coolest) and
+`YOLO Pose + Transformer`. See [pure vision](../docs/pure_vision.md).
+
+**ToF** offers four models: `yolov11n-640`, `yolov11n-416`, `yolov26n-640` and `yolov26n-416`. The number is the
 width and height of the input: 416 is faster, 640 sees people who are further away. The files are in
 `app/src/main/assets/`. See [inference](../docs/inference.md).
 
@@ -26,7 +32,7 @@ The first start of each model takes a few seconds, while the phone prepares it f
 
 - If the app crashes on launch, check the Logcat for errors.
 - Ensure Camera permissions are granted.
-- If the model fails to load, verify the file name in `MainActivity.kt` matches the asset file.
+- If the model fails to load, verify the file name in `MainActivity.kt` or `Solution.kt` matches the asset file.
 
 
 
@@ -116,5 +122,6 @@ To ensure optimal performance and functionality, particularly for the **ToF (Tim
     * MiDaS Mode
         * Stop using `previewView.bitmap`. Use `ImageProxy` from `ImageAnalysis` directly. Convert the YUV `ImageProxy` to a Bitmap using a shared `YuvToRgbConverter` (ScriptIntrinsic or Native) or pass the YUV buffer directly if the model allows.
     * Conclusion: Need more testing and optimization, IPS is improved but not much as expected
-- [ ] Add in pure visual solution
+- [x] Add in pure visual solution
+    * Done in version 0.3.0: Pure-Vision mode takes the place of MiDaS mode
 

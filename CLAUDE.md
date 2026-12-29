@@ -1,8 +1,8 @@
 # Drill Encoder
 
 Android app that improves the posture of athletic drills with 3D pose estimation. YOLOv11-Pose finds
-17 keypoints in each camera frame, and ARCore raw depth turns them into 3D joints in meters. Today the
-app detects, measures and draws. Scoring, segment analysis and video playback come later and will read
+17 keypoints in each camera frame, and ARCore raw depth turns them into 3D joints in meters. Pure-Vision mode gives the angles of 8 joints from
+the camera alone. Today the app detects, measures and draws. Scoring, segment analysis and video playback come later and will read
 the same `Person` / `Keypoint` stream.
 
 This file is a map. Open the doc that the task needs.
@@ -51,6 +51,7 @@ This file is a map. Open the doc that the task needs.
 | Model, delegates, keypoint decoding | [docs/inference.md](docs/inference.md) |
 | A new or updated model: does it fit? | [docs/model_benchmark.md](docs/model_benchmark.md) |
 | 3D positions, depth gaps, warmup | [docs/depth.md](docs/depth.md) |
+| Joint angles in the app: Pure-Vision mode, what it shows | [docs/pure_vision.md](docs/pure_vision.md) |
 | Joint angles: how exact, and what helps | [docs/joint_angles.md](docs/joint_angles.md) |
 | Preview, skeleton, rotation | [docs/rendering.md](docs/rendering.md) |
 | Speed (IPS) | [docs/profiling.md](docs/profiling.md), [docs/benchmarks.md](docs/benchmarks.md) |

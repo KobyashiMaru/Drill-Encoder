@@ -13,13 +13,12 @@ Stated by the owner on 2026-12-26.
 
 Every plan says which information it makes better, and where that stands against the bar.
 
-## 📍 Current Focus (Last Update: 2026-12-28)
+## 📍 Current Focus (Last Update: 2026-12-30)
 
 - **Goal reached: at least 15 inferences per second (IPS) on a Pixel 8.** ToF mode gives 24 to 30 from a cool start and about 17
   after 10 minutes, up from about 3. The model runs on the GPU, and the next picture is prepared meanwhile
   ([plan](docs/plans/EXECUTION_PLAN_IPS_V3.md), [benchmarks](docs/benchmarks.md)).
 - **New on the start screen:** YOLO11n and YOLO26n, each with an input of 640 or 416.
-- **Below the goal:** the 2D mode, with 11 to 14 on a hot phone. It works in sequence and waits for its rebuild as Pure-Vision.
 - **3D distances that were far off are no longer shown.** The app drops depth that does not fit the body or is more than 1 s old
   ([plan](docs/plans/EXECUTION_PLAN_DEPTH_TRUST.md)).
 - **More distances at 4 to 5 m, and none from objects close to the phone.** The app accepts depth that ARCore rates lower, but
@@ -27,14 +26,14 @@ Every plan says which information it makes better, and where that stands against
   distances at 2 to 4.4 m, also for people partly hidden by a chair, and the speed
   stays at 24.5 to 25 IPS.
 - **Hardly any 3D on a Pixel 8 in normal use.** ARCore needs a phone that moves slowly. On a stand there is none. Drills
-  filmed from a stand need a phone with a depth sensor, or Pure-Vision ([TD-21](docs/tech_debt.md)).
-- **Next: joint angles that reach the bar.** The [plan](docs/plans/EXECUTION_PLAN_ANGLES.md) was approved on 2026-12-28, with the app unchanged for now. The best solution is a large HRNet with a small
-  transformer, which was trained again on 2026-12-28 ([report](docs/reports/RETRAIN_2026-12-28.md)). On two real athletes by day, the app would show 44% of the angles, and 75% of these are
-  within 10°. On new drawn movements seen from the side or at 45°, it would show about half of the hips and knees, and 86% are good. **Below the bar:** night, thick mist, and bent hips
-  from in front or behind. **Next:** the owner chooses the solutions for v0.3.0, then the rifle becomes additional joints. Pictures of a real person with measured angles (step S0) come after that. Its speed is enough in a test app without ARCore: 23 IPS over 10 minutes on battery, or 21 after 10 and 19 after 30 minutes on a phone that was also a hotspot
-  ([report](docs/reports/BENCHMARK_2026-12-27.md)).
-- **Every new or updated model goes through the [model benchmark](docs/model_benchmark.md) first.** The large HRNet with the new transformer fits, with limits. The small HRNet and YOLO, now also with
-  their own new transformers, do not, because of bent hips and knees. The old transformer is out. The [plan for v0.3.0](docs/plans/EXECUTION_PLAN_PURE_VISION.md) waits for the owner's review.
+  filmed from a stand need a phone with a depth sensor, or Pure-Vision mode ([TD-21](docs/tech_debt.md)).
+- **New in v0.3.0: Pure-Vision mode,** built and checked on a simulator. **Its speed in the app is not measured yet.** It shows the angles of elbows, shoulders, hips and knees of one person live, from the camera alone, so the phone can stand on a stand. The owner chose
+  three solutions on 2026-12-30: large HRNet, small HRNet and YOLO, each with its own transformer ([how it works](docs/pure_vision.md), [plan](docs/plans/EXECUTION_PLAN_PURE_VISION.md)).
+- **Where it stands against the bar:** with the large HRNet, on new drawn movements by day seen from the side or at 45°, the app shows 50% of the hips and knees, and 86% of these are within 10°. On two real
+  athletes it shows 44% of all angles, and 76% are right. **Below the bar:** bent hips and knees from in front or behind, night, thick mist. Only the large HRNet passes the
+  [model benchmark](docs/model_benchmark.md), with limits. The other two are wrong more often at bent joints, so the app hides more.
+- **Next, v0.3.1:** the rifle becomes additional joints in all training data, all models are trained again and go through the benchmark. After that, pictures of a real person with measured angles
+  (step S0 of the [angle plan](docs/plans/EXECUTION_PLAN_ANGLES.md)).
 - **Open on a phone:** the [checks of the depth range](docs/plans/EXECUTION_PLAN_DEPTH_FIXES.md), and which of the four models is
   best for drills, which needs pictures with known joints.
 
@@ -48,16 +47,17 @@ intrinsics (`70b98ee`), device rotation (`c9db00a`).
 | **v0.1.0** | ✅ Shipped | Initial YOLOv11-Pose + ARCore ToF pipeline; spec docs; startup animation; in-menu version display; touch-to-focus circle removed (ARCore limitation). |
 | **v0.1.1** | ✅ Shipped 2026-01-29 | AE/AF init hardened (spiral depth + robust warmup); adaptive device position; 3D intrinsics fix; skeleton render fix; IPS counter for benchmarking. |
 | **v0.2.0** | ✅ Shipped 2026-12-24 | YOLO on the GPU with overlapping frames, 24 to 30 IPS in ToF mode on a Pixel 8; YOLO11n and YOLO26n with an input of 640 or 416, chosen on the start screen; 3D distances that do not fit the body or are too old are dropped; unit and device tests. |
+| **v0.3.0** | 🚧 Built, waits for the test on a phone | Pure-Vision mode: live angles of 8 joints of one person from the camera alone, with three solutions to choose from; it replaces the 2D mode ("MiDaS"), and the skeleton lies on the person in all positions of the phone; choices on the start screen survive turning the phone. |
 
 ## Implemented Features
 
 | Feature | Module | Status |
 | :--- | :--- | :--- |
 | **YOLOv11n and YOLO26n pose inference** | `YoloDetector.kt` | ✅ Completed (640 or 416 input, chosen on the start screen) |
-| **GPU inference with CPU fallback** | `YoloDetector.kt` | ✅ Completed |
+| **GPU inference with CPU fallback** | `ModelRunner.kt` | ✅ Completed |
 | **Overlapping frames** (prepare one while the model runs another) | `MainActivity.kt` | ✅ Completed (ToF mode) |
 | **ARCore RAW_DEPTH ToF mode** | `MainActivity.kt` | ✅ Completed |
-| **CameraX 2D-only mode** | `MainActivity.kt` | ✅ Completed |
+| **Pure-Vision mode: joint angles without depth** | `PureVision.kt`, `PoseAngles.kt` | ✅ Completed (one person, three solutions) |
 | **Pinhole 3D unprojection** | `BodyMeasureEngine.get3DJointPosition` | ✅ Completed |
 | **3×3 median depth filter** | `DepthSampler.getSmoothedDepth` | ✅ Completed |
 | **Depth has to fit the body, match its size and be fresh** | `BodyDepth` | ✅ Completed, checked at 2 to 5.6 m against the floor |
@@ -75,30 +75,12 @@ intrinsics (`70b98ee`), device rotation (`c9db00a`).
 
 Known gaps in the current code are in [tech debt](docs/tech_debt.md).
 
-### Short-term (after v0.2.0)
+### Short-term (after v0.3.0)
 - [x] **Improve IPS** — done for ToF mode, see Current Focus.
-- [ ] **Pure-Vision mode** — replaces the 2D mode (menu choice "MiDaS") with one that estimates depth from the camera
-  picture alone. The owner decided on 2026-12-23 to rebuild it, so the bugs of the 2D mode are not fixed. It would also
-  give depth on a phone that stands still, which ToF mode [does not](docs/depth.md#the-phone-has-to-move) on a Pixel 8.
-  Not yet scoped. Candidates, checked 2026-12-23:
-  - **Depth Anything 3**: only `DA3METRIC-LARGE` is listed as metric (0.35 billion parameters, Apache 2.0, needs the
-    focal length). The smaller Apache models give relative depth, not meters
-    ([README](https://github.com/ByteDance-Seed/Depth-Anything-3)). Speed is the risk: the small one takes 0.9 s to
-    several seconds per picture on a Pixel 8a, depending on the runtime
-    ([model card](https://huggingface.co/litert-community/Depth-Anything-3-Small)).
-  - **Apple Depth Pro 2**, if Apple devices are needed: gives meters, from 24 million parameters up, but the weights are
-    for non-commercial research only ([model card](https://huggingface.co/apple/DepthPro2)).
-  - **A learned 2D to 3D lift** on top of the 17 keypoints, from the earlier version of this entry. For joint angles it is the first
-    choice: in the [simulated test](docs/joint_angles.md) the pose model was the limit, not depth.
-  - **What joint angles need** (offline test, 2026-12-24; nobody measured the real angles):
-    - Not the distance. Moving and scaling the whole body by the same factor changes no angle. Depth differences between the joints
-      that are 2 times too large change it by 9° (median), and by more than 27° in the worst 10%.
-    - The true focal length of the phone. `DA3NESTED-GIANT-LARGE-1.1`, a larger model for tests only (non-commercial license),
-      guessed it up to 1.8 times too long (median 1.24, 74 pictures), and that stretches depth.
-    - More than that model gives. A limb that points toward the camera looks short. For 64 such limbs the bone length means a
-      tilt of 59° (median), and the depth of the model gave 28°. Wrong keypoints are part of that.
-    - The [autofocus laser](docs/depth.md#the-autofocus-laser) does not help: one distance, up to about 1 m.
-    - Known bone lengths hardly help as long as the keypoints are this far off ([joint angles](docs/joint_angles.md)).
+- [x] **Pure-Vision mode** — done in v0.3.0, with a transformer on top of the joints instead of a depth model. In the [simulated test](docs/joint_angles.md) the pose model was the limit, not depth.
+- [ ] **The rifle as additional joints (v0.3.1)** — mark it in all training data, train all models again, benchmark, release.
+- [ ] **Bent hips and knees from in front or behind** — the weakest part of Pure-Vision mode: at most 24% of the ones shown are right.
+- [ ] **More than one person** in Pure-Vision mode, for group drill ([TD-30](docs/tech_debt.md)).
 - [ ] **AE/AF further testing** — the v0.1.1 fix landed but the To-Do flags "test more" on real-world variation (low light, fast motion, off-axis subjects).
 
 ### Long-term

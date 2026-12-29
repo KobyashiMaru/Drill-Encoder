@@ -34,18 +34,27 @@ PHONES = {"Pixel 8": "pixel_8"}
 
 MODELS = {name: f"{name}.tflite" for name in ("yolov11n-640", "yolov11n-416", "yolov26n-640", "yolov26n-416")}
 MODEL = "yolov11n-640"  # for the checks that need any model
-MODE_3D, MODE_2D = "ToF", "MiDaS"  # "MiDaS" runs the 2D mode, see TD-4
-MODES = [MODE_3D, MODE_2D]
+# The solutions of Pure-Vision mode: the menu title, and the file that finds the joints. See Solution.kt
+SOLUTIONS = {"Large HRNet + Transformer": "hrnetw32.tflite", "Small HRNet + Transformer": "lite30c.tflite", "YOLO Pose + Transformer": "yolov26n-640.tflite"}
+SOLUTION = "YOLO Pose + Transformer"  # for the checks that need any solution. It loads fastest
+BEST_SOLUTION = "Large HRNet + Transformer"
+PERSON = check.ROOT / "scripts/device_check_person.png"  # drawn, hangs on a wall of the simulated room
+# Where its joints are on the screen after the camera went there
+PERSON_ON_WALL = {"shoulder": (483, 955), "hip": (465, 1143), "front knee": (618, 1215), "front ankle": (625, 1350), "rear knee": (449, 1288), "rear ankle": (306, 1299)}
+MODE_3D, VISION = "ToF", "Pure Vision"
+MODES = {MODE_3D: MODELS, VISION: SOLUTIONS}  # each mode and what the model menu offers in it
 MAX_SPREAD = 2.0  # meters: twice BodyDepth.MAX_REACH
 # All that the checks read from the log. A phone also logs what its owner does, and that stays out of the file.
-LOG_TAGS = ["PipelineProfiler:D", "YoloDetector:I", "DrillEncoder:E", "AndroidRuntime:E", "ActivityManager:E", "libc:F"]
+LOG_TAGS = ["PipelineProfiler:D", "ModelRunner:I", "DrillEncoder:E", "AndroidRuntime:E", "ActivityManager:E", "libc:F"]
 START_CONTROLS = ["actvModel", "actvInference", "btnOpenCamera"]
 
 BY_EYE = """\
     1. ToF mode, one person at 1.5 to 3 m, phone moving slowly: the skeleton follows the body, and the console
        distances fit.
     2. One person at a measured 10 m: the third number of each joint is near 10, or all three are 0.00.
-    3. Both landscape positions, in ToF mode: the skeleton still follows."""
+    3. Both landscape positions, in both modes: the skeleton still follows.
+    4. Pure Vision, one person from the side at 3 to 5 m: the skeleton lies on the body, and hips and knees show angles
+       that fit. After the person left and came back, the skeleton is there again within a second."""
 
 
 class Failed(Exception):
@@ -136,14 +145,25 @@ class Device:
     def in_front(self, activity):
         return f"{APP_ID}/.{activity} " in self.shell("dumpsys activity activities | grep -m1 ResumedActivity")
 
-    def picture_varies(self):
-        """Whether the middle of the screen shows a picture and not one flat color."""
+    def pixels(self):
+        """The screen as a function from x and y to three bytes of color, with its width and height."""
         raw = self.run("exec-out", "screencap", text=False)
         width, height = (int.from_bytes(raw[i:i + 4], "little") for i in (0, 4))
         start = len(raw) - width * height * 4
-        colors = {raw[start + (y * width + x) * 4:][:3]
-                  for y in range(height // 4, height * 3 // 4, 40) for x in range(40, width - 40, 40)}
-        return len(colors) > 50
+
+        def color(x, y):
+            at = start + (y * width + x) * 4
+            return raw[at:at + 3]
+        return color, width, height
+
+    def picture_varies(self):
+        """Whether the middle of the screen shows a picture and not one flat color."""
+        color, width, height = self.pixels()
+        return len({color(x, y) for y in range(height // 4, height * 3 // 4, 40) for x in range(40, width - 40, 40)}) > 50
+
+    def walk(self, where):
+        """Moves the camera of the simulator through its room. It takes about 15 s."""
+        self.run("emu", "automation", "play", str(self.adb.parent.parent / "emulator/resources/macros" / where))
 
     def folder(self):
         folder = OUT / ("simulator" if self.simulated else "phone")
@@ -189,8 +209,8 @@ class Device:
 
     def press_open(self, model, mode):
         self.start()
-        self.choose("actvModel", list(MODELS), model)
-        self.choose("actvInference", MODES, mode)
+        self.choose("actvInference", list(MODES), mode)
+        self.choose("actvModel", list(MODES[mode]), model)
         self.check_choice("actvModel", model)
         self.camera_since = self.now()
         self.tap("btnOpenCamera")
@@ -224,12 +244,13 @@ class Device:
 
     def check_model(self, model):
         """The detector logs which file it runs, and on what."""
-        found = re.findall(r"(\S+\.tflite) runs on the (\w+)", self.log(self.camera_since))
-        if not found or found[-1][0] != MODELS[model]:
-            raise Failed(f"{MODELS[model]} is not loaded, but {found[-1][0] if found else 'no model'}")
-        if found[-1][1] != "GPU" and not self.simulated:
-            raise Failed(f"{MODELS[model]} runs on the {found[-1][1]} instead of the GPU")
-        return " on the ".join(found[-1])
+        wanted = {**MODELS, **SOLUTIONS}[model]
+        found = dict(re.findall(r"(\S+\.tflite) runs on the (\w+)", self.log(self.camera_since)))
+        if wanted not in found:
+            raise Failed(f"{wanted} is not loaded, but {', '.join(found) or 'no model'}")
+        if found[wanted] != "GPU" and not self.simulated:
+            raise Failed(f"{wanted} runs on the {found[wanted]} instead of the GPU")
+        return f"{wanted} on the {found[wanted]}"
 
     def work_done(self):
         """CPU seconds of the threads that run the model."""
@@ -250,7 +271,7 @@ def bounds(node):
 def component_tests(d):
     """The tests in app/src/androidTest. They run inside the app and do not open the camera."""
     d.open_camera = None
-    output = d.shell(f"am instrument -w {TEST_ID}/androidx.test.runner.AndroidJUnitRunner", timeout=300)
+    output = d.shell(f"am instrument -w {TEST_ID}/androidx.test.runner.AndroidJUnitRunner", timeout=480)
     (d.folder() / "component-tests.txt").write_text(output)
     passed = re.search(r"^OK \((\d+) tests?\)", output, re.M)
     if passed and passed[1] == "0":
@@ -267,31 +288,57 @@ def component_tests(d):
 def start_screen(d):
     d.start()
     states = [d.find("btnOpenCamera")["enabled"]]
-    for model in MODELS:
-        d.choose("actvModel", list(MODELS), model)
-        d.check_choice("actvModel", model)
-    states.append(d.find("btnOpenCamera")["enabled"])
-    for mode in MODES:
-        d.choose("actvInference", MODES, mode)
+    for mode, models in MODES.items():
+        d.choose("actvInference", list(MODES), mode)
         d.check_choice("actvInference", mode)
+        states.append(d.find("btnOpenCamera")["enabled"])
+        for model in models:
+            d.choose("actvModel", list(models), model)
+            d.check_choice("actvModel", model)
     states.append(d.find("btnOpenCamera")["enabled"])
-    if states != ["false", "false", "true"]:
+    # On after the first model. The second mode then brings its own first model, so the button stays on
+    if states != ["false", "false", "true", "true"]:
         raise Failed(f"Open Camera should turn on after both choices, but was {states}")
-    return "all menu options work, and Open Camera turns on after both choices"
+    return "all menu options work, each mode has its models, and Open Camera turns on after both choices"
 
 
-def camera_2d(model):
+def camera_vision(solution):
     def run(d):
-        ips = d.camera(model, MODE_2D)
-        loaded = d.check_model(model)
+        ips = d.camera(solution, VISION)
+        loaded = d.check_model(solution)
+        if not d.visible("tvHint"):
+            raise Failed("the line about the test version is missing")
         d.check_console()
         wait_for(d.picture_varies, 10, "the camera picture is one flat color")
         return f"camera picture, {loaded}, IPS {ips}"
     return run
 
 
+def person_in_view(d):
+    """A drawn person on a wall of the simulated room, doing a lunge. The dots of the joints have to lie on it."""
+    if not d.simulated:
+        raise NotRun("on a phone, look at it yourself")
+    d.camera(BEST_SOLUTION, VISION)
+    d.walk("Walk_to_image_room")
+
+    def missing():
+        color, width, height = d.pixels()
+        if (width, height) != (1080, 2400):
+            raise Failed(f"the places of the joints are written down for 1080 x 2400, not {width} x {height}")
+        near = range(-60, 61, 6)
+        return [name for name, (x, y) in PERSON_ON_WALL.items() if not any(color(x + i, y + j) == b"\xff\0\0" for i in near for j in near)]
+    try:
+        wait_for(lambda: not missing(), 50, "the skeleton does not lie on the person")
+    except Failed as e:
+        raise Failed(f"{e}. No dot near: {', '.join(missing())}")
+    finally:
+        d.screenshot("person-in-view")
+        d.walk("Reset_position")
+    return f"{len(PERSON_ON_WALL)} joints lie on the drawn person"
+
+
 def touch_focus(d):
-    d.camera(MODEL, MODE_2D)
+    d.camera(SOLUTION, VISION)
     d.shell("input tap 540 1000")
     d.check_still_working()
     return "no error (the ring itself is not checked)"
@@ -300,7 +347,7 @@ def touch_focus(d):
 def turned(d):
     if not d.simulated:
         raise NotRun("turn the phone by hand, see below")
-    d.camera(MODEL, MODE_2D)
+    d.camera(SOLUTION, VISION)
 
     def upright():
         left, top, right, bottom = bounds(d.find("tvIps"))
@@ -317,7 +364,7 @@ def turned(d):
 
 
 def home_and_return(d):
-    d.camera(MODEL, MODE_2D)
+    d.camera(SOLUTION, VISION)
     d.shell("input keyevent HOME")
     wait_for(lambda: not d.in_front("MainActivity"), 10, "the app stayed in front")
     d.tap_icon()
@@ -327,13 +374,13 @@ def home_and_return(d):
 
 
 def profiler_report(d):
-    d.camera(MODEL, MODE_2D)
+    d.camera(SOLUTION, VISION)
     header = wait_for(lambda: profile_summary.HEADER.search(d.log(d.camera_since)), 90, "no report in the log")
     return f"report after {header[1]} frames, IPS {header[3]}"
 
 
 def back_button(d):
-    d.camera(MODEL, MODE_2D)
+    d.camera(SOLUTION, VISION)
     d.tap("btnBack")
     wait_for(lambda: d.in_front("StartActivity"), 10, "the start screen did not come back")
     d.open_camera = None
@@ -386,10 +433,10 @@ def camera_permission(d):
     d.shell(f"pm revoke {APP_ID} {permission}")
     d.shell(f"pm clear-permission-flags {APP_ID} {permission} user-set user-fixed")
     try:
-        d.press_open(MODEL, MODE_2D)
+        d.press_open(SOLUTION, VISION)
         d.tap("permission_deny_button")
         wait_for(lambda: d.in_front("StartActivity"), 10, "after \"Don't allow\" the start screen did not come back")
-        d.press_open(MODEL, MODE_2D)
+        d.press_open(SOLUTION, VISION)
         d.tap("permission_allow_foreground_only_button")
         wait_for(d.ips, 40, "after \"While using the app\" the camera did not start")
     finally:
@@ -401,13 +448,14 @@ def camera_permission(d):
 CHECKS = {
     "component tests": component_tests,
     "start screen": start_screen,
-    f"2D, {MODEL}": camera_2d(MODEL),
+    f"Pure Vision, {SOLUTION}": camera_vision(SOLUTION),
     "touch to focus": touch_focus,
     "turned phone": turned,
     "home and return": home_and_return,
     "profiler report": profiler_report,
     "back button": back_button,
-    **{f"2D, {model}": camera_2d(model) for model in MODELS if model != MODEL},
+    **{f"Pure Vision, {solution}": camera_vision(solution) for solution in SOLUTIONS if solution != SOLUTION},
+    "Pure Vision, a person in view": person_in_view,
     "camera permission": camera_permission,
     f"3D, {MODEL}": camera_3d(MODEL),
     "3D, depth of a person": person_depth,
@@ -486,7 +534,7 @@ def boot(sdk, window):
     options = [] if window else ["-no-window"]
     with open(OUT / "simulator.log", "w") as log:
         process = subprocess.Popen([emulator, "-avd", name, "-read-only", "-no-snapshot", "-no-audio", "-no-boot-anim",
-                                    "-gpu", "host", "-port", str(port), *options], stdout=log, stderr=subprocess.STDOUT)
+                                    "-gpu", "host", "-port", str(port), "-virtualscene-poster", f"wall={PERSON}", *options], stdout=log, stderr=subprocess.STDOUT)
     device = Device(sdk / "platform-tools/adb", f"emulator-{port}", simulated=True)
     end = time.monotonic() + 180
     while device.shell("getprop sys.boot_completed") != "1":

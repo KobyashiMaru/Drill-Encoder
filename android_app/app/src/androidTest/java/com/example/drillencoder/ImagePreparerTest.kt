@@ -27,6 +27,10 @@ private fun FloatArray.color(x: Int, y: Int, side: Int = SIDE): Int {
 /** The colors in the four corners: top left, top right, bottom right, bottom left. */
 private fun FloatArray.corners() = listOf(color(1, 1), color(SIDE - 2, 1), color(SIDE - 2, SIDE - 2), color(1, SIDE - 2))
 
+/** A cut-out of [SIDE] x [SIDE] with the point [x], [y] of the upright picture in the middle. */
+private fun ImagePreparer.cut(picture: Bitmap, x: Float, y: Float, zoom: Float = 1f, rotation: Int = 0, background: Int = 114) =
+    newInput().also { prepareCutOut(picture, rotation, CutOut(x, y, zoom, SIDE, SIDE), background, it) }.values()
+
 private fun plain(color: Int, width: Int = SIDE, height: Int = SIDE) = bitmap(width, height) { _, _ -> color }
 
 /** Red, green, blue and yellow, clockwise from the top left. */
@@ -171,5 +175,83 @@ class ImagePreparerEdgeTest {
         val gone = quarters().apply { recycle() }
         assertThrows(RuntimeException::class.java) { preparer.values(gone) }
         assertEquals(Color.RED, preparer.values(quarters()).color(1, 1))
+    }
+}
+
+class CutOutPictureNormalTest {
+    private val preparer = ImagePreparer(SIDE)
+
+    /** 64 x 48, each pixel says where it is: red is 4 times x, green 4 times y. */
+    private val places = bitmap(64, 48) { x, y -> Color.rgb(4 * x, 4 * y, 0) }
+
+    @Test
+    fun it_shows_the_pixels_around_the_middle() {
+        val cut = preparer.cut(places, 30f, 20f)
+        // As in OpenCV: pixel 8 of 16 shows the pixel in the middle
+        assertColor(Color.rgb(4 * 30, 4 * 20, 0), cut.color(8, 8), tolerance = 1)
+        assertColor(Color.rgb(4 * 22, 4 * 12, 0), cut.color(0, 0), tolerance = 1)
+        assertColor(Color.rgb(4 * 37, 4 * 27, 0), cut.color(15, 15), tolerance = 1)
+    }
+
+    @Test
+    fun zoom_enlarges() {
+        val cut = preparer.cut(places, 30f, 20f, zoom = 2f)
+        assertColor(Color.rgb(4 * 30, 4 * 20, 0), cut.color(8, 8), tolerance = 1)
+        assertColor(Color.rgb(4 * 27, 4 * 17, 0), cut.color(2, 2), tolerance = 1)
+    }
+
+    @Test
+    fun it_looks_the_same_however_the_phone_is_held() {
+        val upright = preparer.cut(places, 20f, 30f)
+        for (rotation in listOf(90, 180, 270)) {
+            val turned = preparer.cut(places.turned(-rotation), 20f, 30f, rotation = rotation)
+            for (i in upright.indices) assertEquals("rotation $rotation, value $i", upright[i], turned[i], 0.01f)
+        }
+    }
+
+    @Test
+    fun outside_of_the_picture_is_the_background() {
+        val cut = preparer.cut(places, 0f, 0f)
+        assertColor(Color.rgb(114, 114, 114), cut.color(2, 2), tolerance = 1)
+        assertColor(Color.rgb(4 * 5, 4 * 5, 0), cut.color(13, 13), tolerance = 1)
+        assertColor(Color.BLACK, preparer.cut(places, 0f, 0f, background = 0).color(2, 2), tolerance = 1)
+    }
+
+    @Test
+    fun a_cut_out_can_be_taller_than_wide() {
+        val tall = ImagePreparer(6, 8)
+        val input = tall.newInput()
+        assertEquals(6 * 8 * 3 * 4, input.capacity())
+        tall.prepareCutOut(places, 0, CutOut(30f, 20f, 1f, 6, 8), 0, input)
+        assertColor(Color.rgb(4 * 30, 4 * 20, 0), input.values().let { v -> Color.rgb((v[(4 * 6 + 3) * 3] * 255).toInt(), (v[(4 * 6 + 3) * 3 + 1] * 255).toInt(), 0) }, tolerance = 2)
+    }
+}
+
+class CutOutPictureEdgeTest {
+    private val preparer = ImagePreparer(SIDE)
+
+    @Test
+    fun nothing_of_the_last_cut_out_shines_through() {
+        preparer.cut(plain(Color.RED, 64, 64), 32f, 32f)
+        assertColor(Color.rgb(114, 114, 114), preparer.cut(plain(Color.RED, 64, 64), -100f, -100f).color(8, 8), tolerance = 1)
+    }
+
+    @Test
+    fun a_cut_out_for_another_model_is_refused() {
+        assertThrows(IllegalArgumentException::class.java) {
+            preparer.prepareCutOut(plain(Color.RED), 0, CutOut(0f, 0f, 1f, SIDE, SIDE * 2), 0, preparer.newInput())
+        }
+    }
+
+    @Test
+    fun a_recycled_picture_is_refused() {
+        val gone = plain(Color.RED).also { it.recycle() }
+        assertThrows(IllegalArgumentException::class.java) { preparer.cut(gone, 8f, 8f) }
+    }
+
+    @Test
+    fun the_whole_picture_needs_a_square() {
+        val tall = ImagePreparer(6, 8)
+        assertThrows(IllegalArgumentException::class.java) { tall.prepare(plain(Color.RED), 0, tall.newInput()) }
     }
 }

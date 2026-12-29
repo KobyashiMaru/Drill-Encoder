@@ -10,6 +10,9 @@ import kotlin.math.min
 object PoseDecoder {
     /** The values of one candidate: 4 for the box, 1 score, 17 keypoints with 3 each. */
     const val VALUES = 56
+
+    /** The joints of a person, as in the COCO dataset: 5 in the face, then left before right from the shoulders to the ankles. */
+    const val JOINTS = 17
     private const val CONF_THRESHOLD = 0.3f
     private const val IOU_THRESHOLD = 0.5f
 
@@ -36,7 +39,7 @@ object PoseDecoder {
                 val y2 = cy + h / 2
                 
                 val keypoints = mutableListOf<Keypoint>()
-                for (k in 0 until 17) {
+                for (k in 0 until JOINTS) {
                     keypoints.add(Keypoint(output[5 + k * 3][i], output[6 + k * 3][i], output[7 + k * 3][i]))
                 }
                 

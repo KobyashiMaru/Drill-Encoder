@@ -29,15 +29,15 @@ MAP_LINES = 80
 
 # A gap that the owner knows about. The value is its entry in docs/tech_debt.md. When the gap is
 # fixed, the contracts check asks for the entry to be removed from this table.
-KNOWN_GAPS = {"menu option MiDaS": "TD-4"}
+KNOWN_GAPS = {}
 
 PERSON = ["keypoints: List<Keypoint>"]
 KEYPOINT = ["x: Float", "y: Float", "conf: Float", "x3d: Float = 0f", "y3d: Float = 0f",
             "z3d: Float = 0f", "depthError: String? = null"]
 # Engine classes stay free of UI classes. The pure ones have no Android or ARCore import at all,
 # which is what lets their tests run on the JVM.
-ENGINE = ["BodyMeasureEngine.kt", "YoloDetector.kt", "ImagePreparer.kt", "PipelineProfiler.kt"]
-PURE = ["PoseDecoder.kt", "DepthSampler.kt", "BodyDepth.kt", "FrameLogic.kt"]
+ENGINE = ["BodyMeasureEngine.kt", "YoloDetector.kt", "ImagePreparer.kt", "PipelineProfiler.kt", "ModelRunner.kt", "PoseAngles.kt", "PureVision.kt"]
+PURE = ["PoseDecoder.kt", "DepthSampler.kt", "BodyDepth.kt", "FrameLogic.kt", "AngleMath.kt", "Solution.kt"]
 
 
 def rel(path):

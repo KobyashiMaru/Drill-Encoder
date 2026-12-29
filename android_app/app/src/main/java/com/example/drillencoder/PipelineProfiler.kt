@@ -15,8 +15,8 @@ import androidx.tracing.Trace
  *     given stage must come from its owning thread. Counts/samples are written by
  *     the owner only; the dump (on GL thread) reads cross-thread but accepts
  *     occasional stale values — fine for profiling.
- *   - frameComplete() must be called from the GL thread (ToF) or cameraExecutor (2D),
- *     whichever runs the per-frame loop in the active mode.
+ *   - frameComplete() must be called from the GL thread (ToF) or the camera thread of
+ *     PureVision, whichever runs the per-frame loop in the active mode.
  *
  * Disabled in release builds (ENABLED = BuildConfig.DEBUG) — begin/end early-return.
  */
@@ -39,6 +39,8 @@ object PipelineProfiler {
         YOLO_PREPROCESS("prep"),
         YOLO_INFERENCE("bgExec"),
         YOLO_POSTPROCESS("bgExec"),
+        JOINT_INFERENCE("bgExec"),
+        ANGLE_INFERENCE("bgExec"),
         KEYPOINT_UNROTATE("bgExec"),
     }
 

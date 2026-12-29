@@ -56,6 +56,24 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <TextView
+        android:id="@+id/tvHint"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginEnd="8dp"
+        android:background="#80000000"
+        android:gravity="center"
+        android:padding="8dp"
+        android:text="Test version: side view works best"
+        android:textColor="#FFFFFF"
+        android:textSize="13sp"
+        android:visibility="gone"
+        app:layout_constraintStart_toEndOf="@id/btnBack"
+        app:layout_constraintEnd_toStartOf="@id/tvIps"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <Button
         android:id="@+id/btnToggleConsole"
         android:layout_width="wrap_content"

@@ -62,17 +62,30 @@ class StartActivity : AppCompatActivity() {
     }
 
     private fun setupDropdowns() {
-        val models = listOf("yolov11n-640", "yolov11n-416", "yolov26n-640", "yolov26n-416")
-        val inferenceMethods = listOf("ToF", "MiDaS")
-
-        val modelAdapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, models)
-        actvModel.setAdapter(modelAdapter)
-
-        val inferenceAdapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, inferenceMethods)
-        actvInference.setAdapter(inferenceAdapter)
+        val inferenceMethods = listOf("ToF", "Pure Vision")
+        actvInference.setAdapter(ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, inferenceMethods))
+        offerModels()
 
         actvModel.setOnItemClickListener { _, _, _, _ -> validateSelection() }
-        actvInference.setOnItemClickListener { _, _, _, _ -> validateSelection() }
+        actvInference.setOnItemClickListener { _, _, _, _ ->
+            offerModels()
+            validateSelection()
+        }
+    }
+
+    /** The model menu depends on the mode. A model that the mode does not have makes way for the first one that it has. */
+    private fun offerModels() {
+        val models = listOf("yolov11n-640", "yolov11n-416", "yolov26n-640", "yolov26n-416")
+        val offered = if (actvInference.text.toString() == "Pure Vision") Solution.values().map { it.title } else models
+        actvModel.setAdapter(ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, offered))
+        if (actvModel.text.isNotEmpty() && actvModel.text.toString() !in offered) actvModel.setText(offered.first(), false)
+    }
+
+    /** Android has put the choices back after the phone was turned. The menus and the button have to follow. */
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
+        super.onRestoreInstanceState(savedInstanceState)
+        setupDropdowns()
+        validateSelection()
     }
 
     private fun validateSelection() {

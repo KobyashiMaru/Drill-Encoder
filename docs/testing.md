@@ -41,6 +41,10 @@ In `android_app/app/src/test/`. The gate runs them.
 | `Rotation`: keypoints back to the camera image | 10 | 10 |
 | `Warmup` | 10 | 12 |
 | `IpsCounter` | 9 | 10 |
+| `JointWindow`: the last pictures as numbers for the angle model | 10 | 10 |
+| `Follow`, `CutOut`, `Heatmaps` | 10 | 10 |
+| `AngleLimits`, `Solution` | 9 | 8 |
+| `CameraGeometry`, `PreviewFit`, `Pace` | 9 | 10 |
 
 - **Same results as `main`:** `MainReference.kt` is a copy of the decoding, depth and frame loop calculations of `main` at `873e827`.
   Tests compare it with the current code on random input. If a change is meant to alter results, limit the
@@ -53,18 +57,20 @@ In `android_app/app/src/test/`. The gate runs them.
 ### On a device
 
 In `android_app/app/src/androidTest/`, for components that need Android itself. The gate only compiles them. The
-[device check](#device-check) runs them first, as "component tests", in 2 to 3 minutes. They do not open the camera.
+[device check](#device-check) runs them first, as "component tests". They do not open the camera.
 
 | Component | Normal | Edge |
 | --- | --- | --- |
 | `YoloDetector` | 12 | 13 |
-| `ImagePreparer` | 9 | 10 |
+| `ImagePreparer` | 14 | 14 |
 | `YuvToRgbConverter` | 8 | 10 |
-| `OverlayView` | 9 | 10 |
+| `OverlayView` | 17 | 10 |
 | `BackgroundRenderer` | 9 | 9 |
 | `DisplayRotationHelper` | 8 | 9 |
 | `ParticleView` | 9 | 9 |
-| `StartActivity` | 9 | 11 |
+| `StartActivity` | 11 | 11 |
+| `PoseAngles`, `ModelRunner` | 7 | 4 |
+| `PureVision` | 5 | |
 
 - **`YoloDetector` and people:** each model has to find a person that the test draws, in all four positions of the
   phone, and nobody in an empty room. A drawing says nothing about the quality on real people. For everything around
@@ -74,6 +80,7 @@ In `android_app/app/src/androidTest/`, for components that need Android itself. 
   skipped on a simulator, which has no such GPU. Run it on a phone after each [export](inference.md#export).
 - **Same results as `main`:** apart from `YoloDetector`, whose parts are now `ImagePreparer` and `PoseDecoder`, these
   components are unchanged since `main`.
+- **`PoseAngles`** has to measure a drawn person as the Mac does, with each of the three solutions ([pure vision](pure_vision.md#tests)). One of its tests compares the GPU with the CPU, only on a phone.
 - **Start screen:** use `StartScreen` to open it. Espresso and `startActivitySync` wait for a still screen, and its
   particles never stop, so they hang.
 - **Test names** have no spaces here. Android allows them only from API 30 on.
@@ -88,9 +95,9 @@ python3 scripts/device_check.py --window   # the same, visible
 python3 scripts/device_check.py --phone    # a connected Pixel 8, compared with the last simulator run
 ```
 
-It runs the [component tests](#on-a-device), then uses the app as a user does: menus, the four models, console, focus, turning, home and return, back, camera
+It runs the [component tests](#on-a-device), then uses the app as a user does: menus, the four models, the three solutions, console, focus, turning, home and return, back, camera
 permission, 3D. It fails on a crash, a freeze or an error in the log, and saves a screenshot for each check.
-A run on the simulator takes about 6 minutes.
+A run on the simulator takes about 7 minutes.
 
 - **Simulator:** it needs an Android Studio virtual device with the Pixel 8 profile. The script boots a copy that
   forgets everything afterwards, and shuts it down.
@@ -105,7 +112,10 @@ A run on the simulator takes about 6 minutes.
 - **"3D, depth of a person"** needs three reports in which at least half of the joints have a depth. It fails at once when the
   joints of one person are more than 2 m apart, because the app has to drop such depth ([depth](depth.md#which-depth-to-believe)).
 
-The simulator has no ARCore and its camera shows a made-up room without people. It proves that the app runs,
+- **"Pure Vision, a person in view"** walks the simulated camera to a drawn person (`device_check_person.png` in `scripts/`) and looks for the dots of six joints where they belong. So it notices a skeleton that is turned, cut wrongly or beside
+  the person, which happened in the old 2D mode. Its screenshot `person-in-view.png` shows the angles too: true are hips 171° and 100°, knees 95° and 109°.
+
+The simulator has no ARCore, and its camera shows a made-up room with that one picture of a person. Apart from that check it proves that the app runs,
 not that a result is right. Its speed says nothing about a phone.
 
 ## Drill test set
@@ -135,7 +145,7 @@ movements and 15 videos, mainly of marching and moving. It is in the folder `Dri
    plausible distances.
 2. One person at a measured 10 m: the third number of each joint is near 10, or all three are 0.00.
 3. In ToF mode, turn the phone to both landscape positions: the skeleton still follows.
-
-In the 2D mode (menu choice "MiDaS") the skeleton is known to be [in the wrong place](tech_debt.md#the-2d-mode).
+4. Pure-Vision mode, one person from the side at 3 to 5 m, phone on a stand: the skeleton lies on the body in all positions of the phone, and hips and knees show angles that fit. After the person
+   left and came back, the skeleton is there again within a second.
 
 For speed, follow [profiling](profiling.md). If no phone is connected, report these as not checked.

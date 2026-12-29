@@ -22,29 +22,36 @@ PAUSE_SECONDS = 5
 
 
 def read_windows(path):
-    windows, hardware = [], {}
+    windows, hardware = [], {}  # hardware: for each process, what ran its models. Pure-Vision mode has three
+    loading = set()  # processes that logged a model since their last window
     with open(path, encoding="utf-8", errors="replace") as lines:
         for line in lines:
             match = LINE.match(line)
             if not match:
                 continue
             stamp, pid, tag, text = match.groups()
-            if tag == "YoloDetector" and (found := HARDWARE.search(text)):
-                hardware[pid] = found[0]
+            if tag in ("ModelRunner", "YoloDetector") and (found := HARDWARE.search(text)):  # YoloDetector: before v0.3.0
+                hardware[pid] = f"{hardware[pid]}, {found[0]}" if pid in loading else found[0]
+                loading.add(pid)
             if tag != "PipelineProfiler":
                 continue
             if header := HEADER.search(text):
+                loading.discard(pid)
                 # Logcat has no year. A fixed leap year keeps 29 February valid.
                 end = datetime.strptime(f"2024-{stamp}", "%Y-%m-%d %H:%M:%S.%f").timestamp()
                 windows.append({"pid": pid, "clock": stamp[:14], "end": end, "seconds": float(header[2]),
-                                "ips": float(header[3]), "stages": {}, "hardware": hardware.get(pid)})
+                                "ips": float(header[3]), "stages": {}, "hardware": hardware.get(pid), "old": True})
             elif windows and (stage := STAGE.match(text)):
                 windows[-1]["stages"][stage[1]] = (int(stage[2]), int(stage[3]))
+            if windows and "JOINT_INFERENCE" in text:  # a stage of v0.3.0, listed in every mode
+                windows[-1]["old"] = False
     return windows
 
 
 def mode(window):
-    return "ToF" if "SESSION_UPDATE" in window["stages"] else "2D"
+    if "SESSION_UPDATE" in window["stages"]:
+        return "ToF"
+    return "2D" if window["old"] else "Pure Vision"
 
 
 def mark_idle(windows):
@@ -76,7 +83,7 @@ def report(path):
     for run in split_runs(windows):
         start = run[0]["end"]
         cold = [w for w in run if w["end"] - start <= COLD_SECONDS]
-        hardware = run[0]["hardware"] or "unknown (no YoloDetector line: start the capture before the app)"
+        hardware = run[0]["hardware"] or "unknown (no ModelRunner line: start the capture before the app)"
         print(f"### {mode(run[0])}, from {run[0]['clock']}, {run[-1]['end'] - start:.0f} s, {len(run)} windows")
         print(f"\nModel: {hardware}\n")
         print("| Stage | Cold median ms | Median ms | Lowest | Highest | Peak frame |")
