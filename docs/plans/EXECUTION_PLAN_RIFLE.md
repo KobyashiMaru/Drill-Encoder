@@ -34,8 +34,8 @@ Checked on 2026-12-30.
 | At 720p the videos come to about 14 GB and the photos at 2048 px to under 1 GB, going by the size of the files in the drill library. As they were taken (1080p and up, photos up to 6000×4000) they would likely be 60 GB or more | Estimate |
 | The drill library has 120 photos and 15 videos from 11 days | Its README |
 | The drawings know the rifle: butt and muzzle 1.10 m apart, and a bolt handle | `moves.py`, `render.py` in `simulation/` of the [drill library](../testing.md#drill-test-set) |
-| The drawn rifle has **one shape**: a straight stock, dark metal, a closed bolt, no bayonet. The stocks are white, wood or red | `rifle_mesh` in `render.py` |
-| In that drawing the knob of the bolt handle is 5.5 cm off the barrel, the place where the handle leaves the rifle 1.2 cm. Over the 73 cm to the muzzle, the line from the knob turns up to 4° as the rifle rolls, from the other place up to 1° | Calculated from `rifle_mesh` |
+| The rifle of the older drawings has **one shape**: a straight stock, dark metal, a closed bolt, no bayonet. The stocks are white, wood or red. All 49,703 of them that show a rifle use it, its bolt handle is **on the wrong side** (left), and it is about 6 pixels long | `rifle_mesh` in `render.py` and `wrender.py`, the job files |
+| In that old drawing the knob of the bolt handle is 5.5 cm off the barrel, the place where the handle leaves the rifle 1.2 cm. Over the 73 cm to the muzzle, the line from the knob turns up to 4° as the rifle rolls, from the other place up to 1° | Calculated from `rifle_mesh` |
 | Three rounds of 16,200 drawn pictures (480×640) are on disk. The first has 9,450 people with a rifle. Each picture is saved with 12 body joints only, so the rifle points have to be calculated from the job files | `job_W00.pkl` and `out_W00` there |
 | This Mac: Apple M4, 16 GB, 47 GB of free disk, Docker 29.8.2 with 8 GB, Ultralytics 8.4.254. **Whether a pose model trains right on its graphics chip was not tried** | The Mac |
 | The free edition of CVAT takes skeletons as a COCO Keypoints file. Its built-in AI labeling and quality screens are paid | [Editions](https://raw.githubusercontent.com/cvat-ai/cvat/develop/README.md), [format](https://docs.cvat.ai/docs/dataset_management/formats/format-coco-keypoints/) |
@@ -62,13 +62,32 @@ SAM 3 itself is not used: its [license](https://raw.githubusercontent.com/facebo
 | Boltless | With bayonet and a hollow bolt | The bolt point is where the handle comes out. If there is no handle, where it would come out |
 
 The stocks and the metal parts come in different colors. There may be more setups and colors: the sorting in step 2 finds them.
+The owner's [article on the 1903](https://hackmd.io/@Wugur/rJJLPzRNP) names three makers: Drill America (a thick handguard right in front of the bolt),
+New Guard America (slimmer, stocks in many colors) and real rifles that no longer fire (more small parts, sights, wood). It also shows a boltless setup without bayonet.
 
 **How the variety gets in:**
 
 1. **Sort first.** Every file gets the tags setup, stock color and metal color, from the owner. Where a whole day has one rifle, one answer does for the day.
 2. **Pick by these tags.** Every combination in the album gets frames, and a rare one more than its share.
-3. **Change and draw.** The training pictures get other brightness and colors, are turned and blurred. New drawings show bayonets, hollow bolts and other colors, and their marks cost nothing.
+3. **Change and draw.** The training pictures get other brightness and colors, are turned and blurred. New drawings show bayonets, hollow bolts and other colors, and their marks cost nothing ([below](#the-drawn-rifles)).
    This helps, but it does not replace real pictures: scores count on real pictures only.
+
+### The drawn rifles
+
+The owner asked on 2026-12-30 for rifles with their real parts, because the drawings train the first model. The new ones are measured from the side views in the article:
+
+- **Parts:** stock, handguard, butt plate or rubber pad, receiver, bolt with handle and knob, hollow channel when the bolt is out, trigger and guard, both bands, both sling swivels, nose cap,
+  barrel with its bore, sights, tassel ring, tassel, sling with buckles (tight or hanging), tape, bayonet (16 and 10 inch).
+- **Setups and colors** are mixed at random, the common ones more often: 15 stock colors, 4 metal finishes, 6 sling colors, 6 tassel colors.
+- **How it is held:** fingers close around the stock, some hands cover the bolt, uniforms may wear white gloves. The rifle rolls about its barrel: as the hold asks, and any way in a spin.
+- **At the shoulder there is no standard** (owner, 2026-12-30): most people turn the trigger guard inwards, to the neck, with the bolt outwards. Some turn it outwards, some lay the rifle on its side.
+  All of them are drawn: 62% inwards, 18% outwards, 10% with the guard to the front, 10% to the back. The shares are a guess, the sorting in step 2 can correct them. A group does it the same way.
+- **Edge cases:** smeared spins, a rifle in the air or on the floor, three stacked, an end outside the picture, pointing at the camera, the bolt handle lifted or the bolt drawn back, other people in front, night.
+- **The marks** follow [§5](#5-how-to-mark). Whether a point is hidden is measured in the scene. **The bolt is seen in 48% of the rifles:** 67% with the guard inwards, 8% with it outwards,
+  43% in a spin. Real pictures will be similar, so the bolt often has to be placed by eye.
+- **Size:** 960×1280, twice the older drawings, so that the bolt can be seen.
+
+Not drawn: the M1, rain, mist and the grain of a dark picture. The people, places and clothes are the simple ones of the older drawings.
 
 ## 4. What the owner decides
 
@@ -113,7 +132,7 @@ The stocks and the metal parts come in different colors. There may be more setup
 **Step 1 so far** (2026-12-30):
 
 - CVAT 2.87.0 runs at `localhost:8080`, open to this Mac only. Its server and web page are built for Intel chips only, so Docker translates them. With the dashboard and four unused workers stopped, it takes about 1.5 GB after its start and 3.3 GB after a while of use.
-- The calculated points sit on the drawn rifles (8 pictures looked at).
+- The calculated points sit on the drawn rifles (8 pictures looked at). These were the older drawings, with their bolt on the wrong side. Their script is gone, the new drawings bring their own marks.
 - `yolo26n-pose` on the graphics chip, 200 drawn pictures at 640, 8 at a time: 12 s for a round, 20 rounds in under 5 minutes, while the album was downloading. On 50 other drawn pictures it showed 62% of the rifles, 23% of those within 10°. This only shows that training works on the chip.
 - `yolo26m-pose`, 8 at a time, took over 8 GB. With CVAT and Docker running, the Mac's 16 GB ran out and training stopped moving. **Large models train with CVAT and Docker stopped, and fewer pictures at a time.**
 - **Filling in between video frames works, along straight lines, point by point.** On a drawn spin (15 pictures a second, a median turn of 18° from one to the next), with hand marks 0.67 s apart, the directions in between were 11° to 164° wrong. Calculated from the true points of the same spin: with marks every 0.13 s all filled pictures are within 10°, every 0.2 s 61%, every 0.27 s 10%.
@@ -123,6 +142,11 @@ The stocks and the metal parts come in different colors. There may be more setup
 - A marking task on one video of the library is set up for the owner, 830 frames, picture quality 95. The 3-point shape is [`rifle/cvat_labels.json`](../../rifle/cvat_labels.json).
 - The album is in: 1,469 photos and 505 videos (634 minutes), 11.4 GB, none missing.
 - Not done yet: the owner's try at marking, the same training on the processor, and the time of the large models.
+
+**The drawings of step 4 are made** (2026-12-30): `rifle/drawn/set1`, 8,100 pictures in 27 places with 12,344 rifles, 38% with a bayonet, 28% without a bolt, and 666 pictures without a rifle.
+A script checked each picture and its marks and found no fault, and about 100 were looked at. One in 12 is kept for validation. A short try shows that a model can learn from them:
+`yolo26n-pose`, 1,200 pictures, 6 rounds at 640, 11 minutes on the graphics chip. On 150 other drawings it showed 72% of 240 rifles, 54% of these within 10°.
+A score on drawings says nothing about real pictures. That needs the test set of step 3.
 
 **The whole album is used, not all of it marked by hand.** Every file is sorted and can be picked. There are about 1.1 million video frames, so frames are chosen, and the models mark more of them as they get better.
 
@@ -141,7 +165,7 @@ and filling in along straight lines cuts across the circle. Spins are marked fra
 - **Repository:** this plan, the [plans index](README.md), the album rule in [testing](../testing.md#drill-test-set), a line in the [roadmap](../../ROADMAP.md), and the code of the tools in [`rifle/`](../../rifle/README.md): the owner asked on 2026-12-30 to install the same setup on another computer. Code only, no picture, mark, weight or album link.
 - **New folders:** `Drill-Library/album/`, and `Drill-Library/rifle/` for marks, data, runs and weights. It gets its own git, never pushed, so that old marks can be restored.
 - **The Mac:** CVAT in Docker, and the album, 11.4 GB (D6). 28 GB stayed free.
-- **Benchmark data** in `simulation/` is read and not changed. New drawings go into `rifle/`.
+- **Benchmark data** in `simulation/` is read and not changed. New drawings go into `rifle/drawn/`, about 1 GB.
 
 ## 8. Not covered
 

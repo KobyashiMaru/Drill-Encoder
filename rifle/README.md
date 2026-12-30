@@ -10,6 +10,7 @@ drill library, which is private.
 
 - Docker, with Compose 2.24 or newer and 8 GB of memory for Docker.
 - Python 3.12, git, and for the album also curl and ffmpeg.
+- For drawing pictures: Blender (5.3 was used). If it is not in `/Applications`, set `BLENDER` to its program.
 - The folder `Drill-Library`, next to this repository. Or set `DRILL_LIBRARY` to where it is.
 
 ## The drill library
@@ -21,7 +22,8 @@ It does not come with the repository. Copy it from the other computer, by disk o
 | `README.md` | The link to the album | The download | |
 | `album/` | The photos and videos | Marking | 11 GB |
 | `rifle/data`, `rifle/names.csv`, `rifle/guide` | Marking pictures, file names in use, how to mark | Marking | |
-| `simulation/job_W*.pkl`, `simulation/out_W*` | The drawn pictures and their rifle | Training on drawings | 3 GB |
+| `rifle/drawn/` | The drawn pictures with detailed rifles, and their points | Training on drawings | 1 GB |
+| `simulation/*.py` | The people, movements and places of the drawings | Drawing more pictures | under 1 MB |
 
 Without a copy of `album/`, `python rifle/download_album.py` fetches it. Copy `rifle/names.csv` first: without it,
 131 of the 1,974 files get another name than on the first computer.
@@ -71,15 +73,39 @@ mkdir -p ../Drill-Library/rifle/weights
 curl -L -o ../Drill-Library/rifle/weights/yolo26n-pose.pt https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n-pose.pt
 ```
 
-The drawn pictures with their 3 points, then a short training:
+If `rifle/drawn/` was copied from another computer, write its links and labels again, because a copy can lose the links:
 
 ```bash
-../Drill-Library/env/bin/python rifle/drawn_points.py W00 ../Drill-Library/rifle/data/drawn_trial
+../Drill-Library/env/bin/python rifle/drawn_set.py labels set1
 ```
 
+A short training on the drawn pictures:
+
 ```bash
-../Drill-Library/env/bin/python rifle/train.py n_first --weights ../Drill-Library/rifle/weights/yolo26n-pose.pt --data ../Drill-Library/rifle/data/drawn_trial --device mps
+../Drill-Library/env/bin/python rifle/train.py n_first --weights ../Drill-Library/rifle/weights/yolo26n-pose.pt --data ../Drill-Library/rifle/drawn/set1 --device mps
 ```
 
 `--device` is `mps` on an Apple chip, `0` for an NVIDIA card, `cpu` for neither. Large models need more memory than a
-16 GB Mac has while CVAT runs.
+16 GB Mac has while CVAT runs. The model sees the pictures with 640 pixels on their longest side, half of their size. `--size 1280` keeps the
+small parts, such as the bolt, but needs about 4 times the memory.
+
+## Drawing pictures with rifles
+
+[rifle_model.py](rifle_model.py) builds the 1903 part by part. [draw.py](draw.py) puts it into the hands of the drawn people, inside Blender.
+[drawn_set.py](drawn_set.py) chooses what to draw and writes the labels. What is in the pictures: [the plan](../docs/plans/EXECUTION_PLAN_RIFLE.md#the-drawn-rifles).
+
+Another set, named `set2` here, in three steps. `--seed` makes the pictures differ from those of `set1`:
+
+```bash
+../Drill-Library/env/bin/python rifle/drawn_set.py jobs set2 --seed 2 --each 300
+```
+
+```bash
+../Drill-Library/env/bin/python rifle/drawn_set.py draw set2
+```
+
+```bash
+../Drill-Library/env/bin/python rifle/drawn_set.py labels set2
+```
+
+Drawing goes on where it stopped when it is started again. On an M4, 8,100 pictures take about 70 minutes.

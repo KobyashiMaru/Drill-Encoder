@@ -18,7 +18,7 @@ second.
   38° on still positions, against 10° / 52° for the angle in the flat picture (`yolov11n-640`).
 - **The best solution so far is a large HRNet with a small transformer.** By day and indoors it has about 65% of the angles within 10° on
   drawings and 61% on real athletes. That is good enough to see how a movement goes, but not to judge a small mistake.
-- **At night, in thick mist and from steep above it is below 60%.**
+- **At night, in thick mist and from steep above it is below 60%.** The outdoor nights were drawn darker than meant ([correction](reports/CONDITIONS_2026-12-28.md#drawings)), so a lit street may be better.
 - **A newly trained transformer is better at hips, knees, bent joints and steep views** ([below](#the-transformer-trained-again)). It is only on the Mac so far.
 - **The app has to choose what it shows.** On real athletes it can show 44% of the angles, and 75% of these are good.
 - **Put the phone at the side or at 45°.** From in front or behind, bent hips cannot be trusted.

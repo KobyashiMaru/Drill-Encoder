@@ -74,6 +74,9 @@ of the 21 movements appears in every scene. **Not every movement was drawn in ev
 
 Mist and rain were added to the drawn pictures from the distance of each pixel: far things fade first, rain has streaks, wet ground and drops on the lens. Night pictures got the grain of a phone camera.
 
+**Correction (2026-12-30): the street lamps of the field, plaza and street gave no light.** Each one sat exactly on top of its pole, and the pole shaded all of it: on one picture of the field, the mean brightness is 35 of 255 with the lamps on and with them off,
+and 135 once the poles cast no shadow. So every outdoor night row of this report shows a place lit by the sky only, darker than a lit street. The night under the bridge is not affected. The numbers were not measured again.
+
 ### Real athletes
 
 [ASPset-510](https://archive.org/details/aspset510): the 60 test clips (4,591 pictures at 16.7 per second) of two athletes on a sports field by day. They warm up (squats, lunges, knee lifts, arm swings) and play ball and racket games, some with a bat in their hands.
@@ -114,7 +117,7 @@ All three heights together:
 | Rain, wet ground, drops on the lens | 56% | 51% | 49% | 46% | 46% | 41% | 71% |
 | Mist, 25 m sight | 60% | 54% | 51% | 46% | 46% | 43% | 68% |
 | Thick mist, 10 m sight | 55% | 50% | 45% | 34% | 39% | 37% | 68% |
-| Night with street lamps | 52% | 48% | 44% | 34% | 39% | 34% | 68% |
+| Night, lamps without light ([correction](#drawings)) | 52% | 48% | 44% | 34% | 39% | 34% | 68% |
 | Night and mist | 40% | 38% | 33% | 26% | 29% | 24% | 68% |
 | Night and rain | 38% | 35% | 31% | 19% | 26% | 19% | 71% |
 

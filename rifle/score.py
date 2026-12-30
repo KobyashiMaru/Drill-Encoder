@@ -3,7 +3,7 @@
 Points are muzzle, bolt, butt. The direction is from bolt to muzzle, in the picture.
 A rifle counts as shown if the model finds it and is sure of muzzle and bolt.
 
-usage: python score.py MODEL DATA_FOLDER [--part val] [--device mps]
+usage: python score.py MODEL DATA_FOLDER [--part val] [--device mps] [--size 640]
 """
 import argparse
 import math
@@ -35,7 +35,7 @@ def direction(points):
     return math.degrees(math.atan2(points[0][1] - points[1][1], points[0][0] - points[1][0]))
 
 
-def score(model, data, part='val', device=None):
+def score(model, data, part='val', device=None, size=640):
     data = pathlib.Path(data)
     rifles = 0
     angles, offs = [], []
@@ -45,7 +45,7 @@ def score(model, data, part='val', device=None):
         truth = [(box, p) for box, p in marks(data / 'labels' / part / (picture.stem + '.txt'), width, height)
                  if p[0, 2] and p[1, 2]]
         rifles += len(truth)
-        found = model.predict(str(picture), imgsz=640, conf=0.25, device=device, verbose=False)[0]
+        found = model.predict(str(picture), imgsz=size, conf=0.25, device=device, verbose=False)[0]
         if not len(found.boxes):
             continue
         boxes = found.boxes.xyxy.cpu().numpy()
@@ -74,6 +74,7 @@ if __name__ == '__main__':
     ap.add_argument('model')
     ap.add_argument('data')
     ap.add_argument('--part', default='val')
+    ap.add_argument('--size', type=int, default=640)  # longest side the model sees
     ap.add_argument('--device')  # mps, cpu, or 0 for the first NVIDIA card; left out, Ultralytics picks
     args = ap.parse_args()
-    print(score(YOLO(args.model), args.data, args.part, args.device))
+    print(score(YOLO(args.model), args.data, args.part, args.device, args.size))
