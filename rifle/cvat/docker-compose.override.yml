@@ -1,0 +1,25 @@
+# The owner's pictures go into CVAT: it answers on this computer only, not on the network.
+# CVAT's own images exist for Intel chips only: on an Apple chip Docker translates them.
+# /home/django/share is rifle/data/share of the drill library, read only: files are picked there instead of
+# being uploaded. The path is read from the CVAT folder, rifle/cvat in the library.
+x-own: &own
+  platform: linux/amd64
+x-shared: &shared
+  platform: linux/amd64
+  volumes:
+    - ${RIFLE_SHARE:-../data/share}:/home/django/share:ro
+services:
+  traefik:
+    ports: !override
+      - 127.0.0.1:8080:8080
+      - 127.0.0.1:8090:8090
+  cvat_server: *shared
+  cvat_worker_import: *shared
+  cvat_worker_export: *shared
+  cvat_worker_chunks: *shared
+  cvat_worker_utils: *own
+  cvat_worker_annotation: *own
+  cvat_worker_webhooks: *own
+  cvat_worker_quality_reports: *own
+  cvat_worker_consensus: *own
+  cvat_ui: *own

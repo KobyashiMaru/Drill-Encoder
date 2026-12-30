@@ -1,0 +1,154 @@
+# Rifle points: execution plan
+
+> **Status (2026-12-30): approved by the owner, in progress.** The album is in `Drill-Library/album/`, and step 1 is under way. D1 to D6 in [§4](#4-what-the-owner-decides) stand as written.
+> Decided by the owner on 2026-12-30: the models on the Mac are large ones, CVAT is the marking tool, the line from bolt to muzzle gives the direction of the rifle, the bolt point is where the handle leaves the rifle, the butt is marked too but counts less, the whole album is used, and all rifle setups and colors are covered.
+> **Branch:** `rifle_marking`, from `main` at `c856a70`.
+> **Comes from:** step 4 of the [order in the angle plan](EXECUTION_PLAN_ANGLES.md#the-order-since-the-evening-of-2026-12-28).
+
+## 1. Goal
+
+The app shall tell how the rifle is held, not only the body. Models need pictures with the rifle marked for that. This plan makes these marks for real
+pictures: models suggest, the owner corrects. The app does not change.
+
+**Information that it makes better:** where the rifle is and which way it points. Today the app tells nothing about it.
+
+**Done when:**
+
+1. All marks are in one COCO Keypoints file. Each says how it was made (by hand, corrected, or accepted from the models), and every flag of the mistake check was looked at.
+2. On the test set, the direction from bolt to muzzle is within 10° of the owner's mark in at least 80% of the rifles that the model shows, and it shows at least half.
+   This is counted apart for day and night; still, marching and spinning; one person and groups; each rifle setup and color; and the bolt seen or hidden.
+   A setup or color with fewer than 30 rifles in the test set is reported, not claimed.
+   Also reported: how far muzzle and bolt are from the marks, in % of the distance between them, and how much the owner's own marks differ when made twice.
+
+The second point measures a model on the Mac, not the phone. It is a direction in the picture, not in space.
+
+## 2. Evidence
+
+Checked on 2026-12-30.
+
+| Fact | Source |
+| --- | --- |
+| The album has 1,469 photos and 505 videos from 118 days: 2021 to 2023, 2025 and 2026. All but 2 photos are from 2026. Many are bursts: about 940 are left if shots within 2 s count once | The listing of the album. No picture was viewed |
+| The videos last 634 minutes, about 1.1 million frames. 494 are 1080p, 9 are 4K, 2 are 720p | The same |
+| The app reads camera pictures of 640×480 on a Pixel 8 | [depth.md](../depth.md) |
+| At 720p the videos come to about 14 GB and the photos at 2048 px to under 1 GB, going by the size of the files in the drill library. As they were taken (1080p and up, photos up to 6000×4000) they would likely be 60 GB or more | Estimate |
+| The drill library has 120 photos and 15 videos from 11 days | Its README |
+| The drawings know the rifle: butt and muzzle 1.10 m apart, and a bolt handle | `moves.py`, `render.py` in `simulation/` of the [drill library](../testing.md#drill-test-set) |
+| The drawn rifle has **one shape**: a straight stock, dark metal, a closed bolt, no bayonet. The stocks are white, wood or red | `rifle_mesh` in `render.py` |
+| In that drawing the knob of the bolt handle is 5.5 cm off the barrel, the place where the handle leaves the rifle 1.2 cm. Over the 73 cm to the muzzle, the line from the knob turns up to 4° as the rifle rolls, from the other place up to 1° | Calculated from `rifle_mesh` |
+| Three rounds of 16,200 drawn pictures (480×640) are on disk. The first has 9,450 people with a rifle. Each picture is saved with 12 body joints only, so the rifle points have to be calculated from the job files | `job_W00.pkl` and `out_W00` there |
+| This Mac: Apple M4, 16 GB, 47 GB of free disk, Docker 29.8.2 with 8 GB, Ultralytics 8.4.254. **Whether a pose model trains right on its graphics chip was not tried** | The Mac |
+| The free edition of CVAT takes skeletons as a COCO Keypoints file. Its built-in AI labeling and quality screens are paid | [Editions](https://raw.githubusercontent.com/cvat-ai/cvat/develop/README.md), [format](https://docs.cvat.ai/docs/dataset_management/formats/format-coco-keypoints/) |
+| **Uploading annotations into CVAT removes the ones that are there**, unless "Append" is chosen in the upload window of 2.87.0 | [Import](https://docs.cvat.ai/docs/dataset_management/import-datasets/), step 1 |
+| The pages that were read do not say whether CVAT fills in a 3-point shape between video frames, or how "Occluded" and "Outside" come out in the file | Tried in step 1 ([§6](#6-the-change)) |
+
+**How others do it,** and what this plan takes from them:
+
+| Who | What | Taken over |
+| --- | --- | --- |
+| [DeepLabCut](https://deeplabcut.github.io/DeepLabCut/docs/standardDeepLabCut_UserGuide.html) | Label about 200 frames, then correct the frames that the model gets wrong, and train again ([paper](https://arxiv.org/abs/1804.03142)) | The rounds, and picking the frames where the model fails |
+| [Rhizomatiks](https://research.rhizomatiks.com/s/works/fencing_tracking/en.html), fencing sword tips | Over 200,000 real images and over a million drawn ones | Start from drawings |
+| [Meta, SAM 3](https://ai.meta.com/blog/segment-anything-model-3/) | AI checkers clear the easy cases, people work on the failures | Two models check each other |
+| [A study of point trackers](https://arxiv.org/html/2506.03868v1), on animals | Evenly spaced marks in a video did better than random ones. The tracker as it came was not reliable | Evenly spaced marks, no tracker without a trial |
+
+SAM 3 itself is not used: its [license](https://raw.githubusercontent.com/facebookresearch/sam3/main/LICENSE) bars uses that trade rules forbid, and names military use and guns among them.
+
+## 3. The rifles
+
+| Setup | What it is | What to watch |
+| --- | --- | --- |
+| Stub | The rifle alone | |
+| Bayonet | A bayonet in front of the muzzle, so the whole rifle looks longer | The muzzle point stays at the end of the barrel, **never the tip of the bayonet** |
+| Boltless | With bayonet and a hollow bolt | The bolt point is where the handle comes out. If there is no handle, where it would come out |
+
+The stocks and the metal parts come in different colors. There may be more setups and colors: the sorting in step 2 finds them.
+
+**How the variety gets in:**
+
+1. **Sort first.** Every file gets the tags setup, stock color and metal color, from the owner. Where a whole day has one rifle, one answer does for the day.
+2. **Pick by these tags.** Every combination in the album gets frames, and a rare one more than its share.
+3. **Change and draw.** The training pictures get other brightness and colors, are turned and blurred. New drawings show bayonets, hollow bolts and other colors, and their marks cost nothing.
+   This helps, but it does not replace real pictures: scores count on real pictures only.
+
+## 4. What the owner decides
+
+| | Options | Recommendation |
+| --- | --- | --- |
+| **D1.** Where is the bolt point? | (a) Where the bolt handle leaves the rifle. (b) The knob at its end | **Decided by the owner on 2026-12-30: (a).** Its line stays with the barrel as the rifle rolls (§2) |
+| **D2.** What is the test set? | (a) Whole recording days, chosen after the sorting, so that every setup and color is in them. Nothing of these days is trained on. (b) Pictures picked at random | (a). With (b), near-copies are in training and in testing, and the score looks better than it is |
+| **D3.** When is a direction right? | (a) Within 10°. (b) Within 15° | (a), as for the angles of the body |
+| **D4.** May an AI service see the pictures? | (a) No picture leaves this Mac, and that includes showing one to Claude. Claude works with scripts and numbers, the owner looks. (b) The owner may show single pictures to find a fault | (a). The pictures show other people |
+| **D5.** And if the Mac is too slow to train? | (a) Training over night, and a smaller model only if a night is not enough. (b) A rented graphics card, to which the pictures go | (a). The owner wants large models: the more exact their points, the better they teach (§8) |
+| **D6.** In which size does the album come? | (a) Videos at 720p, photos at 2048 px: about 14 GB. (b) As taken: likely 60 GB or more, needs an outside disk | (a). It is still twice what the app sees. A file that turns out too coarse to mark can be fetched again as taken |
+
+## 5. How to mark
+
+| Point | Where exactly |
+| --- | --- |
+| Muzzle | The end of the barrel. A bayonet does not count |
+| Bolt | Where the bolt handle leaves the rifle, **not the knob** |
+| Butt | The middle of the butt plate. Only when it is seen or easy to place: it does not give the direction, and the stock of some rifles drops away from the line of the barrel |
+
+- Pictures of the points are in `rifle/guide/` in the drill library.
+- One shape for each rifle, in a video one track for each.
+- **In a video, end the track:** after the last mark, set the whole rifle **Outside** (key O). If not, it stays where it was until the end of the video.
+- Hidden, often by the hand, but one can tell where it is: place it, and set **Occluded**. Outside the picture: set **Outside**.
+- Smeared by movement: the middle of the smear, **Occluded**.
+- A point that cannot be placed: set it **Outside** (CVAT draws all three points at once). If neither muzzle nor bolt can be placed: no shape, and the picture gets the tag "unclear". Such pictures are not trained on.
+- **Never swap muzzle and butt.** It is the worst mistake.
+
+## 6. The change
+
+| Step | What | Who | Done when |
+| --- | --- | --- | --- |
+| **1. Trial** | Install CVAT, reachable from this Mac only. On one video of the library: make a 3-point shape, see whether CVAT fills it in between frames, how Occluded, Outside, an unmarked point and picture tags come out in the file, and upload that file into a new task. Train a pose model briefly on 200 drawn pictures, on the graphics chip and on the processor, and compare | Claude, the owner tries the marking | The answers and the training time are written here. The size of the model and of its input are chosen |
+| **2. The whole album** | Bring it into `Drill-Library/album/` (D6). It can run while step 1 goes on. A script puts one frame of each file into CVAT, day by day, and one for a burst. The owner tags them (§3). Then the test days are chosen | Claude, owner | Every file is here and has its tags, and the test days are listed here |
+| **3. Test set** | About 300 frames from the test days, with each setup and color, night and spinning among them; more if a common one has fewer than 30 rifles. Marked from nothing, without suggestions. 50 rifles marked again a week later | Owner | The marks are saved, and the owner's own difference is known |
+| **4. First suggester** | Calculate the 3 points for the drawn pictures, and draw the setups and colors that are missing. Train a large YOLO pose model on them (one class, 3 points) with turned and blurred pictures | Claude | Its score on the test set is written here. It will be low: it is the start |
+| **5. First real round** | About 200 frames from many training days, spread over the setups and colors. The model suggests, the owner corrects, the model trains again | Claude, owner | The new model beats step 4 on the test set |
+| **6. More rounds** | Add a second model of another kind: heat maps on a wide cut-out around each person, so that it does not need the first one to find the rifle. Pick the frames where the two disagree, are unsure, or a point jumps. Where they agree closely, accept, and the owner checks 1 in 10, at least 40 in a round. More than 1 in 20 of these wrong: nothing is accepted unseen | Claude, owner | The mark of §1 is reached, or two rounds in a row gain less than 2 points |
+| **7. Mistake check** | Split the training days into 5 groups, train on 4, check the 5th, and go round. Flag a direction more than 10° apart, a point further off than 3 times the owner's own difference, swapped ends, a point that jumps, and a muzzle that sits far out compared with bolt and butt (the tip of a bayonet). The owner sees the own mark and the model's side by side | Claude, owner | Every flag was looked at |
+| **8. Hand-over** | The file of marks, the test set, and a short report: how many and how right for each condition, and how much was accepted unseen | Claude | The status of this plan and the roadmap give the result |
+
+**Step 1 so far** (2026-12-30):
+
+- CVAT 2.87.0 runs at `localhost:8080`, open to this Mac only. Its server and web page are built for Intel chips only, so Docker translates them. With the dashboard and four unused workers stopped, it takes about 1.5 GB after its start and 3.3 GB after a while of use.
+- The calculated points sit on the drawn rifles (8 pictures looked at).
+- `yolo26n-pose` on the graphics chip, 200 drawn pictures at 640, 8 at a time: 12 s for a round, 20 rounds in under 5 minutes, while the album was downloading. On 50 other drawn pictures it showed 62% of the rifles, 23% of those within 10°. This only shows that training works on the chip.
+- `yolo26m-pose`, 8 at a time, took over 8 GB. With CVAT and Docker running, the Mac's 16 GB ran out and training stopped moving. **Large models train with CVAT and Docker stopped, and fewer pictures at a time.**
+- **Filling in between video frames works, along straight lines, point by point.** On a drawn spin (15 pictures a second, a median turn of 18° from one to the next), with hand marks 0.67 s apart, the directions in between were 11° to 164° wrong. Calculated from the true points of the same spin: with marks every 0.13 s all filled pictures are within 10°, every 0.2 s 61%, every 0.27 s 10%.
+- **A track runs on after its last mark,** frozen, and the file carries it like the rest (§5).
+- **"COCO Keypoints" keeps** hidden (Occluded: visibility 1), not marked (Outside: 0), and which pictures were marked by hand and which filled in (`keyframe`). **It loses the tag "unclear"**. "CVAT for images" keeps the tag, but not `keyframe`. The hand-over takes both.
+- That file, uploaded into a new task, gives the same marks. A file written by a script, with points for single pictures, comes in as single shapes: this is how the models will suggest.
+- A marking task on one video of the library is set up for the owner, 830 frames, picture quality 95. The 3-point shape is [`rifle/cvat_labels.json`](../../rifle/cvat_labels.json).
+- The album is in: 1,469 photos and 505 videos (634 minutes), 11.4 GB, none missing.
+- Not done yet: the owner's try at marking, the same training on the processor, and the time of the large models.
+
+**The whole album is used, not all of it marked by hand.** Every file is sorted and can be picked. There are about 1.1 million video frames, so frames are chosen, and the models mark more of them as they get better.
+
+**In videos,** mark evenly spaced frames and let CVAT fill in, if step 1 shows that it can. **Only for slow movement:** a spinning rifle can turn 10° or more from one frame to the next,
+and filling in along straight lines cuts across the circle. Spins are marked frame by frame. (On the drawn spin, every 4th frame of a 30 fps video would be enough: to be tried on a real one.)
+
+**In every step:**
+
+- Each round is a **new CVAT task**, and the marks are exported first. Nothing is ever uploaded into a task with hand marks.
+- Pictures, marks and model weights stay in the drill library. **Nothing of them goes into this repository, which is public**, and neither does the link to the album.
+- Each download (CVAT, the starting weights of Ultralytics, the album) is asked for with its size before it starts.
+
+## 7. Blast radius
+
+- **App:** none. No contract and no dependency changes.
+- **Repository:** this plan, the [plans index](README.md), the album rule in [testing](../testing.md#drill-test-set), a line in the [roadmap](../../ROADMAP.md), and the code of the tools in [`rifle/`](../../rifle/README.md): the owner asked on 2026-12-30 to install the same setup on another computer. Code only, no picture, mark, weight or album link.
+- **New folders:** `Drill-Library/album/`, and `Drill-Library/rifle/` for marks, data, runs and weights. It gets its own git, never pushed, so that old marks can be restored.
+- **The Mac:** CVAT in Docker, and the album, 11.4 GB (D6). 28 GB stayed free.
+- **Benchmark data** in `simulation/` is read and not changed. New drawings go into `rifle/`.
+
+## 8. Not covered
+
+- **Teaching the phone's models from the large ones.** The owner wants it (2026-12-30): what the large models find on the album teaches the models that run on the phone, for the rifle and possibly for the body joints of
+  Pure Vision. A small model learns a large one's mistakes too, so only points that were checked, or that the large models are sure of, teach.
+- **Finding the rifle on the phone:** more heat maps in HRNet, or a small model of its own. The large models never go into the app. The phone model will go through the [model benchmark](../model_benchmark.md).
+- Teaching the angle models the rifle, and the release of v0.3.1.
+- The direction of the rifle in space. A mark in one picture only gives the direction in the picture.
+
+The first three get their own plan, once step 6 has a score.

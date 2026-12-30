@@ -1,0 +1,4 @@
+# What trained the first rifle model, with Python 3.12 on an Apple M4.
+ultralytics==8.4.254
+torch==2.16.0
+torchvision==0.29.2

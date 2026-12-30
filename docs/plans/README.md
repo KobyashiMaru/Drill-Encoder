@@ -5,6 +5,7 @@ what is true today, read the topic docs.
 
 | Plan | Status |
 | --- | --- |
+| [Rifle points](EXECUTION_PLAN_RIFLE.md) | **Approved 2026-12-30, in progress** |
 | [Pure-Vision mode, v0.3.0](EXECUTION_PLAN_PURE_VISION.md) | Released 2026-12-30 with all three solutions ([pure vision](../pure_vision.md)). **Open: speed and heat on a phone** ([TD-32](../tech_debt.md)) |
 | [Trusted joint angles](EXECUTION_PLAN_ANGLES.md) | **Approved 2026-12-28.** S1 is done and reached its marks partly, S0 ([filming sheet](S0_FILMING_SHEET.pdf)) waits until the rifle is trained too. S2 to S4 became the plan above |
 | [Body-size check](EXECUTION_PLAN_BODY_SIZE.md) | Done 2026-12-24. Distances checked against the floor, not with a tape. **A close object during a fast turn is open** |

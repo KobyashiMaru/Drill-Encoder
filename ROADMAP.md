@@ -32,7 +32,8 @@ Every plan says which information it makes better, and where that stands against
 - **Where it stands against the bar:** with the large HRNet, on new drawn movements by day seen from the side or at 45°, the app shows 50% of the hips and knees, and 86% of these are within 10°. On two real
   athletes it shows 44% of all angles, and 76% are right. **Below the bar:** bent hips and knees from in front or behind, night, thick mist. Only the large HRNet passes the
   [model benchmark](docs/model_benchmark.md), with limits. The other two are wrong more often at bent joints, so the app hides more.
-- **Next, v0.3.1:** the rifle becomes additional joints in all training data, all models are trained again and go through the benchmark. After that, pictures of a real person with measured angles
+- **Next, v0.3.1:** the rifle becomes additional joints in all training data, all models are trained again and go through the benchmark. It starts with marks of the rifle in real pictures
+  ([plan](docs/plans/EXECUTION_PLAN_RIFLE.md), in progress). After that, pictures of a real person with measured angles
   (step S0 of the [angle plan](docs/plans/EXECUTION_PLAN_ANGLES.md)).
 - **Open on a phone:** the [checks of the depth range](docs/plans/EXECUTION_PLAN_DEPTH_FIXES.md), and which of the four models is
   best for drills, which needs pictures with known joints.

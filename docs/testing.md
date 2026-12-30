@@ -126,7 +126,10 @@ movements and 15 videos, mainly of marching and moving. It is in the folder `Dri
 
 - **Small on purpose.** The project is at an early stage. Take more from the owner's album as it matures: when a new
   feature needs a movement that the set does not have, or when a result depends on too few examples. Ask the
-  owner before taking much more, and never copy the whole album.
+  owner before taking much more.
+- **The whole album is for [rifle marking](plans/EXECUTION_PLAN_RIFLE.md)** (owner, 2026-12-30). It goes into
+  `album/` in the drill library, not into this set, and the download is asked for with its size first. The tools are in
+  [rifle/](../rifle/README.md).
 - **Not only this data.** Squats, lunges and other general movements count too, also where the album has none. The set
   has pictures of a virtual person for these, with exact angles.
 - **Test moving and standing drills.** Marching and spinning a rifle while moving are a large part of exhibition drill.

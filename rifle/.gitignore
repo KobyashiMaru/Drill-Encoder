@@ -1,0 +1,10 @@
+# Pictures, marks, weights and runs belong in the drill library. These lines stop a slip.
+__pycache__/
+data/
+runs/
+*.pt
+*.log
+*.jpg
+*.mp4
+*.zip
+*.csv
