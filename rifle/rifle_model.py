@@ -1,10 +1,14 @@
-"""The drawn 1903 drill rifle, part by part, in its setups and colors. Only numpy: draw.py turns the parts into Blender meshes.
+"""The drawn 1903 drill rifle, part by part, in its setups and colors, and what it shares with m1_model.py and student_model.py.
+Only numpy: draw.py turns the parts into Blender meshes.
 
 Measured from the side views in the owner's article (https://hackmd.io/@Wugur/rJJLPzRNP, figures 2, 3, 6 and 7), 1.10 m long.
+How the parts go together: the parts drawing of the DA1903 (https://www.glendale.com/drillamerica-1903-rifle-parts/).
 
 Frame of the rifle in this file, in meters: z runs along the barrel from the butt plate (0) to the muzzle (1.10), y is up
 towards the sights with 0 in the middle of the barrel, x is to the LEFT, so the bolt handle is on the -x side.
 to_grip() moves it into the frame of the drill positions, where a line from "butt" to "muzzle" carries the hands.
+
+Every rifle is built 1.10 m long. spec['long'] makes it another length: only plain wood gets longer or shorter, the metal keeps its size.
 """
 import math
 
@@ -23,8 +27,47 @@ GUARD = {'DA': ((.541, .032), (.575, .034), (.640, .028), (.762, .019), (.978, .
          'NGA': ((.541, .023), (.600, .0215), (.762, .0172), (.978, .0150)),
          'DEMIL': ((.541, .020), (.625, .0225), (.762, .0180), (.978, .0155))}
 BANDS = ((.756, .769), (.977, .991))
-BOLT_Z, BOLT_OUT = .384, .0165  # where the handle leaves the rifle: this far along, and this far out from the middle of the barrel
-BAYONET = {'long': .406, 'short': .254}  # blade of the M1905 and of the M1
+# Where the owner marks (2026-12-31), measured on 33 of the owner's own marks: .990 and .467 in the middle.
+MUZZLE_MARK = .990  # the end of the stock with its band. Not the tip of the barrel: next to a bayonet it is hard to tell
+BOLT_MARK = .464  # the middle of the metal part, which goes from .386 to .541. The handle is further back, at .384
+# The marks of the other rifles: muzzle, bolt, butt. On the M1 the stock ends earlier, and its metal part goes from .320 to .537
+MARKS = {'M1': ((0, 0, .948), (0, 0, .4285), (0, -.101, .011))}
+BAYONET = {'long': .406, 'short': .254, 'M5': .171}  # blade of the M1905, the M1 and the M5
+# The M1 as a hand feels it: z, top, bottom, half width
+M1_OUTLINE = np.array([
+    (.000, -.0425, -.1610, .0205), (.030, -.0396, -.1608, .0220), (.101, -.0359, -.1380, .0218), (.181, -.0304, -.1079, .0214), (.221, -.0286, -.0961, .0212), (.252, -.0341, -.1015, .0206),
+    (.271, -.0286, -.0897, .0206), (.292, -.0186, -.0696, .0213), (.319, -.0092, -.0585, .0238), (.322, .0045, -.0580, .0240), (.362, .0060, -.0567, .0260), (.386, .0150, -.0566, .0266),
+    (.420, .0140, -.0565, .0270), (.500, .0190, -.0552, .0275), (.537, .0224, -.0474, .0260), (.603, .0215, -.0414, .0246), (.704, .0186, -.0341, .0224), (.765, .0164, -.0290, .0205),
+    (.780, .0160, -.0252, .0197), (.938, .0124, -.0250, .0180), (.950, .0120, -.0250, .0175), (.953, .0075, -.0215, .0085), (1.070, .0075, -.0215, .0085)])
+SHAPES = {'M1': M1_OUTLINE}  # other models add theirs, by spec['shape'] or spec['kind']
+SLINGS = {'NGA': ((0, -.1719, .086), (0, -.0505, .744)), 'M1': ((0, -.1330, .168), (0, -.0540, .708))}  # where the strap ends
+# What may get longer or shorter: plain wood of the butt, and of the front between the metal part and the bands
+WOOD = ((.100, .150), (.190, .290)), ((.545, .735), (.775, .910))
+
+
+def knots(spec):
+    """Places along a rifle of 1.10 m, and where they are on one of spec['long']. spec['share']: how much of the change the butt takes."""
+    more, share = (spec or {}).get('long', LENGTH) - LENGTH, (spec or {}).get('share', .25)
+    a, b, z, extra = [-1., 0.], [0., 0.], 0., 0.
+    for part, k in zip(WOOD, (share, 1 - share)):
+        whole = sum(q - p for p, q in part)
+        for p, q in part:
+            a += [p, q]
+            b += [extra, extra + more * k * (q - p) / whole]
+            extra = b[-1]
+    a, b = np.array(a + [3.]), np.array(b + [extra])
+    return a, a + b
+
+
+def stretch(z, spec=None):
+    a, b = knots(spec)
+    return np.interp(z, a, b)
+
+
+def native(z, spec=None):
+    """The place on a rifle of 1.10 m that is at z on this one."""
+    a, b = knots(spec)
+    return np.interp(z, b, a)
 
 
 def between(table, z):
@@ -128,6 +171,8 @@ def ring(z, top, bottom, half, power=2.5, n=28, grow=0.):
 
 def outline(z, kind='NGA', grow=0., n=28):
     """The rifle as a hand feels it at z: stock and handguard together."""
+    if kind in SHAPES:
+        return ring(z, *between(SHAPES[kind], z), n=n, grow=grow)
     top, bottom, half = between(STOCK, min(z, .978))
     if z > .541:
         top = between(GUARD[kind], min(z, .978))[0]
@@ -145,26 +190,31 @@ def turn(points, degrees):
 
 def bolt_place(spec):
     """How far the bolt handle is lifted (degrees) and drawn back (m)."""
-    return {'closed': (0, 0.), 'none': (0, 0.), 'up': (-75, 0.), 'back': (-75, .085)}[spec['bolt']]
+    return {'closed': (0, 0.), 'none': (0, 0.), 'no handle': (0, 0.), 'up': (-75, 0.), 'back': (-75, .085)}[spec['bolt']]
 
 
 def points(spec):
-    """Muzzle, bolt and butt in the frame of the drill positions, in the order of the marks."""
-    lift, back = bolt_place(spec)
-    bolt = turn([-BOLT_OUT, 0., BOLT_Z], lift) - [0, 0, back]
+    """Muzzle, bolt and butt in the frame of the drill positions, in the order of the marks. They do not depend on the setup."""
     top, bottom, _ = between(STOCK, 0.)
-    return to_grip(np.array([[0, 0, LENGTH], bolt, [0, (top + bottom) / 2, -.004]]))
+    return to_grip(np.array(MARKS.get(spec.get('shape') or spec['kind'], ((0, 0, MUZZLE_MARK), (0, 0, BOLT_MARK), (0, (top + bottom) / 2, -.004)))), spec)
 
 
-def to_grip(p):
-    """Into the frame of the drill positions: the muzzle at (0, 0, 1.10), z along the line of the hands."""
-    d = np.array([0, GRIP_DROP, LENGTH]) / math.hypot(GRIP_DROP, LENGTH)
-    turned = np.array([[1., 0, 0], [0, d[2], -d[1]], d])
-    return (np.asarray(p, float) - [0, 0, LENGTH]) @ turned.T + [0, 0, LENGTH]
+def tilt(spec=None):
+    """How the drill positions see the rifle: z along the line of the hands."""
+    d = np.array([0, GRIP_DROP, (spec or {}).get('long', LENGTH)])
+    d /= np.linalg.norm(d)
+    return np.array([[1., 0, 0], [0, d[2], -d[1]], d])
+
+
+def to_grip(p, spec=None):
+    """To its length, and into the frame of the drill positions: the muzzle at (0, 0, long)."""
+    p, end = np.array(p, float), np.array([0, 0, (spec or {}).get('long', LENGTH)])
+    p[..., 2] = stretch(p[..., 2], spec)
+    return (p - end) @ tilt(spec).T + end
 
 
 def build(spec):
-    """All fixed parts. Colors: stock, guard, metal, metal2 (bolt and bands), dark, steel, pad, tape, grip, sling, buckle."""
+    """All fixed parts. Colors: stock, guard, metal, metal2 (bolt and bands), dark, steel, pad, plug, tape, grip, sling, buckle."""
     kind, m = spec['kind'], Parts()
     # ---- stock and handguard
     zs = np.unique(np.r_[STOCK[:, 0], np.arange(.02, .978, .02)])
@@ -206,6 +256,7 @@ def build(spec):
         m.rod((.334 - back, .336 - back, .341 - back, .343 - back, .354 - back), (.0070, .0096, .0096, .0060, .0060), 'metal2')
         if kind == 'DEMIL':  # the safety, a small flag on top
             m.box((.004, .0185, .364 - back), (.004, .015, .013), 'metal2')
+    if spec['bolt'] not in ('none', 'no handle'):
         arm = turn([(-.008, .002, .384), (-.0165, .000, .384), (-.029, -.0060, .3835), (-.0385, -.0145, .382), (-.0425, -.0215, .381)], lift) - [0, 0, back]
         m.tube(curve(arm, 1), np.interp(np.linspace(0, 1, 8), np.linspace(0, 1, 5), (.0068, .0064, .0052, .0046, .0048)), 'metal2', 12)
         m.ball(turn([-.0440, -.0265, .3805], lift) - [0, 0, back], .0100, 'metal2')
@@ -219,6 +270,8 @@ def build(spec):
     # ---- barrel, its end with the bore
     m.rod((.985, 1.060, 1.098, LENGTH), (.0092, .0084, .0080, .0070), 'metal')
     m.rod((1.0996, 1.1002), (.0040, .0040), 'dark')
+    if spec.get('plug'):  # the orange end of a new replica
+        m.rod((1.0700, 1.0705, 1.1000, 1.1005), (.0086, .0092, .0092, .0084), 'plug')
     # ---- lower band with the swivel of the sling, upper band and nose cap with the tassel ring
     for (z0, z1), color in zip(BANDS, ('metal2', 'metal2')):
         mid = (z0 + z1) / 2
@@ -240,10 +293,10 @@ def build(spec):
     m.ribbon([np.array([0, low - .0012, .075]) + slope * d for d in (-.024, .024)], .0170, .0030, 'metal2')
     m.tube(loop((0, low - .0120, .080), (.0190, 0, 0), (0, -.0080, .0040)), .0018, 'steel', 6, True)
     # ---- sights
-    if spec.get('sights'):
-        m.box((0, between(GUARD[kind], .580)[0] + .0030, .580), (.0190, .0080, .0700), 'metal')
-        m.box((0, between(GUARD[kind], .580)[0] + .0115, .563), (.0170, .0140, .0100), 'metal')
-        m.tube([(-.009, between(GUARD[kind], .580)[0] + .0090, .560), (-.0170, between(GUARD[kind], .580)[0] + .0090, .560)], .0050, 'metal', 10)
+    if spec.get('sights'):  # the rear one is screwed onto the back of the receiver (part 5 of the parts drawing)
+        m.box((0, .0190, .4130), (.0200, .0070, .0300), 'metal')
+        m.box((0, .0265, .4080), (.0180, .0120, .0090), 'metal')
+        m.tube([(-.009, .0245, .4080), (-.0165, .0245, .4080)], .0045, 'metal', 10)
         m.rod((1.062, 1.064, 1.090, 1.092), (.0090, .0104, .0104, .0090), 'metal')
         m.loft([[(x, y, z) for x, y, z in ((-.0018, .008, a), (.0018, .008, a), (.0018, .008 + h, a), (-.0018, .008 + h, a))] for a, h in ((1.064, .004), (1.074, .0170), (1.082, .0180), (1.089, .006))], 'metal')
     # ---- tape, one strip in front of the bolt and one behind the tassel ring
@@ -255,25 +308,31 @@ def build(spec):
     if spec.get('sling'):
         sling(m, spec['sling'][1] == 'tight')
     V, F, M = m.done()
-    return to_grip(V), F, M
+    return to_grip(V, spec), F, M
 
 
-def bayonet(m, blade):
-    """Under the barrel: its handle from the nose cap to the muzzle, a ring around the barrel, then the blade."""
-    y = -.0295
+def bayonet(m, blade, dy=0., dz=0.):
+    """Under the barrel: its handle from the nose cap to the muzzle, a ring around the barrel, then the blade. dy, dz: the M1 carries it lower and further back."""
+    start, y = len(m.V), -.0295
     m.loft([ring(z, y + h, y - h, w, 2.8, 16) for z, h, w in ((.993, .0110, .0095), (1.000, .0145, .0115), (1.020, .0135, .0108), (1.060, .0125, .0105), (1.080, .0138, .0112))], 'grip')
     m.box((0, y, .9925), (.0160, .0270, .0060), 'steel')
-    m.box((0, -.020, 1.0835), (.0120, .0560, .0060), 'steel')
-    m.rod((1.0800, 1.0870), (.0125, .0125), 'steel')
+    m.box((0, -.020 - dy / 2, 1.0835), (.0120, .0560 - dy, .0060), 'steel')
+    m.rod((1.0800, 1.0870), (.0125, .0125), 'steel', y=-dy)
     z0, z1 = 1.086, 1.086 + blade
     rows = [(z0, .0122, .0029), (z1 - .055, .0118, .0026), (z1 - .025, .0085, .0020), (z1 - .008, .0036, .0012), (z1, .0004, .0004)]
     cut = lambda z, h, w, lift: [(0, y + lift - h, z), (w, y + lift - h * .45, z), (w, y + lift + h * .75, z), (0, y + lift + h, z), (-w, y + lift + h * .75, z), (-w, y + lift - h * .45, z)]
     m.loft([cut(z, h, w, .0118 - h if z > z1 - .056 else 0.) for z, h, w in rows], 'steel')
+    for q in m.V[start:]:
+        q += [0, dy, dz]
 
 
-def sling(m, tight, drop=(0., -1., 0.), sag=0.):
+def sling(m, tight, drop=(0., -1., 0.), sag=0., kind='NGA'):
     """A strap from the toe of the stock past the trigger guard to the lower band. Loose: it hangs towards `drop`."""
-    a, b = np.array([0, between(STOCK, .083)[1] - .0190, .086]), np.array([0, between(STOCK, .7625)[1] - .0190, .744])
+    a, b = (np.array(q, float) for q in SLINGS.get(kind, SLINGS['NGA']))
+    if tight and kind == 'M1':
+        m.ribbon([a, (0, -.1130, .250), (0, -.0900, .340), (0, -.0890, .384), (0, -.0720, .540), b], .0310, .0034, 'sling')
+        m.ribbon([(0, -.0905, .345), (0, -.0903, .365)], .0370, .0066, 'buckle')
+        return
     if tight:
         path = [a, (0, -.1290, .220), (0, -.0915, .338), (0, -.0915, .386), (0, -.0720, .560), b]
         m.ribbon(path, .0310, .0034, 'sling')
@@ -287,17 +346,16 @@ def sling(m, tight, drop=(0., -1., 0.), sag=0.):
     m.ribbon(path[7:9] + (path[8] - path[7]) * [[.35], [-.35]], .0370, .0066, 'buckle')
 
 
-def loose_sling(drop, sag):
+def loose_sling(drop, sag, spec):
     """The strap of its own, because it hangs another way in each picture. `drop` is a direction in the frame of the drill positions."""
     m = Parts()
-    d = np.array([0, GRIP_DROP, LENGTH]) / math.hypot(GRIP_DROP, LENGTH)
-    drop = np.asarray(drop, float) @ np.array([[1., 0, 0], [0, d[2], -d[1]], d])
+    drop = np.asarray(drop, float) @ tilt(spec)
     drop[2] = 0
     if drop[1] > -.25:  # it would lie across the stock: it slides off to one side
         drop = np.array([math.copysign(1., drop[0] or 1.), -.45, 0])
-    sling(m, False, drop / np.linalg.norm(drop), sag)
+    sling(m, False, drop / np.linalg.norm(drop), sag, spec.get('shape') or spec['kind'])
     V, F, M = m.done()
-    return to_grip(V), F, M
+    return to_grip(V, spec), F, M
 
 
 def tassel(seed=0, spread=1.):
@@ -316,30 +374,35 @@ def tassel(seed=0, spread=1.):
     return m.done()
 
 
-TASSEL_RING = to_grip(np.array([0, -.0435, .984]))
+def tassel_ring(spec):
+    return to_grip(np.array({'M1': [0, -.0455, .895], 'STUDENT': [0, -.0450, .980]}.get(spec['kind'], [0, -.0435, .984])), spec)
 
 
-def hand(z, toward, kind='NGA', thumb=True):
+def hand(z, toward, spec):
     """A closed hand around the rifle at z. `toward` points from the rifle to the wrist."""
+    kind, last = spec.get('shape') or spec['kind'], spec.get('long', LENGTH) - (.05 if spec['kind'] == 'M1' else .124)
+    V, F, M = fist(lambda at, grow, n: outline(native(at, spec), kind, grow, n), z, np.asarray(toward, float) @ tilt(spec), .012, last)
+    end = np.array([0, 0, spec.get('long', LENGTH)])  # it has its size already: only turn it
+    return (V - end) @ tilt(spec).T + end, F, M
+
+
+def fist(shape, z, toward, first, last):
+    """Fingers, thumb and palm around shape(at, grow, corners), a cross section, between `first` and `last`."""
     m = Parts()
-    d = np.array([0, GRIP_DROP, LENGTH]) / math.hypot(GRIP_DROP, LENGTH)
-    toward = np.asarray(toward, float) @ np.array([[1., 0, 0], [0, d[2], -d[1]], d])
     start = math.atan2(toward[1], toward[0])
-    mid = outline(z, kind).mean(0)
+    mid = np.array([*shape(z, 0., 28)[:, :2].mean(0), z])
 
     def around(at, w):
         """The surface at z = at, in the direction w as seen from the middle."""
-        r = outline(at, kind, .0088, 72)
+        r = shape(at, .0088, 72)
         q = r[:, :2] - mid[:2]
         k = np.argmax(np.cos(np.arctan2(q[:, 1], q[:, 0]) - w))
         return np.array([*r[k, :2], at])
-    for i, (o, long) in enumerate(((-.031, 205), (-.0105, 225), (.0100, 220), (.0300, 200))):
-        at = min(max(z + o, .012), .976)
-        path = [around(at, start + math.radians(a)) for a in np.linspace(-25, long, 13)]
-        m.tube(path, np.r_[np.full(10, .0100), .0095, .0085, .0060], 'hand', 8)
-    if thumb:
-        at = min(max(z + .036, .012), .976)
-        m.tube([around(at + .006 * k, start - math.radians(a)) for k, a in enumerate((0, 35, 70, 100, 120))], (.0125, .0125, .0112, .0100, .0065), 'hand', 8)
+    for o, long in ((-.031, 205), (-.0105, 225), (.0100, 220), (.0300, 200)):
+        at = min(max(z + o, first), last)
+        m.tube([around(at, start + math.radians(a)) for a in np.linspace(-25, long, 13)], np.r_[np.full(10, .0100), .0095, .0085, .0060], 'hand', 8)
+    at = min(max(z + .036, first), last)
+    m.tube([around(at + .006 * k, start - math.radians(a)) for k, a in enumerate((0, 35, 70, 100, 120))], (.0125, .0125, .0112, .0100, .0065), 'hand', 8)
     p = around(z, start) - mid
     n = p / np.linalg.norm(p)
     side = np.cross(n, [0, 0, 1.])
@@ -347,5 +410,4 @@ def hand(z, toward, kind='NGA', thumb=True):
     w = np.linspace(0, 2 * np.pi, 14, endpoint=False)
     c = mid + p + n * .008
     m.loft([c + n * (math.sin(q) * .021) + max(math.cos(q), .05) * (np.outer(np.cos(w), side) * .036 + np.outer(np.sin(w), [0, 0, 1.]) * .047) for q in t], 'hand')
-    V, F, M = m.done()
-    return to_grip(V), F, M
+    return m.done()

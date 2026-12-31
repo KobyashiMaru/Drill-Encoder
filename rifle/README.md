@@ -20,13 +20,13 @@ It does not come with the repository. Copy it from the other computer, by disk o
 | Folder | What it is | Needed for | Size |
 | --- | --- | --- | --- |
 | `README.md` | The link to the album | The download | |
-| `album/` | The photos and videos | Marking | 11 GB |
+| `album/` | The photos and videos | Marking | 13 GB |
 | `rifle/data`, `rifle/names.csv`, `rifle/guide` | Marking pictures, file names in use, how to mark | Marking | |
-| `rifle/drawn/` | The drawn pictures with detailed rifles, and their points | Training on drawings | 1 GB |
+| `rifle/drawn/` | The drawn pictures with detailed rifles, and their points | Training on drawings | 3 GB |
 | `simulation/*.py` | The people, movements and places of the drawings | Drawing more pictures | under 1 MB |
 
 Without a copy of `album/`, `python rifle/download_album.py` fetches it. Copy `rifle/names.csv` first: without it,
-131 of the 1,974 files get another name than on the first computer.
+131 of the first 1,974 files get another name than on the first computer.
 
 ## Marking tool
 
@@ -44,9 +44,16 @@ docker exec -it cvat_server bash -ic 'python3 ~/manage.py createsuperuser'
 A new task:
 
 1. **Labels:** choose the tab **Raw**, paste [cvat_labels.json](cvat_labels.json), press **Save**. This is the 3-point rifle
-   (muzzle, bolt, butt) and the tag "unclear".
+   (muzzle, bolt, butt), the 2-point saber (tip, guard) and the tag "unclear".
 2. **Files:** put pictures or a video into `rifle/data/share/` of the library, then pick them under **Connected file share**.
 3. **Advanced:** image quality 95.
+
+**Pictures from the album** are picked by a script. It takes one picture of each scene, spreads them over the days, leaves out scenes without people, and shows and sends nothing.
+It writes the pictures into the shared folder of step 2, and their names into `rifle/data/NAME.csv`. A day is written like 2026-01-31:
+
+```bash
+../Drill-Library/env/bin/python rifle/pick_frames.py NAME --days FIRST_DAY:LAST_DAY ANOTHER_DAY --count 150
+```
 
 How to mark is in [§5 of the plan](../docs/plans/EXECUTION_PLAN_RIFLE.md#5-how-to-mark).
 
@@ -79,7 +86,7 @@ If `rifle/drawn/` was copied from another computer, write its links and labels a
 ../Drill-Library/env/bin/python rifle/drawn_set.py labels set1
 ```
 
-A short training on the drawn pictures:
+A short training on the drawn pictures of `set1`. For all sets together, give `drawn/lengths` ([below](#drawing-pictures-with-rifles)):
 
 ```bash
 ../Drill-Library/env/bin/python rifle/train.py n_first --weights ../Drill-Library/rifle/weights/yolo26n-pose.pt --data ../Drill-Library/rifle/drawn/set1 --device mps
@@ -91,13 +98,14 @@ small parts, such as the bolt, but needs about 4 times the memory.
 
 ## Drawing pictures with rifles
 
-[rifle_model.py](rifle_model.py) builds the 1903 part by part. [draw.py](draw.py) puts it into the hands of the drawn people, inside Blender.
+[rifle_model.py](rifle_model.py) builds the 1903 part by part, [m1_model.py](m1_model.py) the M1, [student_model.py](student_model.py) the Taiwanese student rifle, [saber_model.py](saber_model.py) the saber with its tassel,
+and [saber_moves.py](saber_moves.py) knows how a saber is held and spun. [draw.py](draw.py) puts it into the hands of the drawn people, inside Blender.
 [drawn_set.py](drawn_set.py) chooses what to draw and writes the labels. What is in the pictures: [the plan](../docs/plans/EXECUTION_PLAN_RIFLE.md#the-drawn-rifles).
 
-Another set, named `set2` here, in three steps. `--seed` makes the pictures differ from those of `set1`:
+Sets are added, not drawn again. Another one is made in three steps. This is `set2`, more of the 1903; `--seed` makes its pictures differ from those of `set1`:
 
 ```bash
-../Drill-Library/env/bin/python rifle/drawn_set.py jobs set2 --seed 2 --each 300
+../Drill-Library/env/bin/python rifle/drawn_set.py jobs set2 --seed 2 --each 100
 ```
 
 ```bash
@@ -108,4 +116,48 @@ Another set, named `set2` here, in three steps. `--seed` makes the pictures diff
 ../Drill-Library/env/bin/python rifle/drawn_set.py labels set2
 ```
 
-Drawing goes on where it stopped when it is started again. On an M4, 8,100 pictures take about 70 minutes.
+Drawing goes on where it stopped when it is started again. On an M4, 8,100 pictures take about 60 to 70 minutes.
+
+**The M1** is drawn with `--rifle M1`, half of them with a bayonet. This is how the set `m1` was made. `--with set1 set2` puts the pictures of those sets into the same training,
+so that one model learns all rifles. They need their own labels first. The same command gives other pictures today: since then, only real M1s get a bayonet, replicas do not.
+
+```bash
+../Drill-Library/env/bin/python rifle/drawn_set.py jobs m1 --seed 3 --each 150 --rifle M1
+```
+
+```bash
+../Drill-Library/env/bin/python rifle/drawn_set.py draw m1
+```
+
+```bash
+../Drill-Library/env/bin/python rifle/drawn_set.py labels m1 --with set1 set2
+```
+
+**Student rifles, sabers and other lengths** are three more sets. `--rifle` takes one or more of `1903`, `M1`, `student` and `saber`, and `--long` the shortest and the longest rifle in meters:
+
+```bash
+../Drill-Library/env/bin/python rifle/drawn_set.py jobs student --seed 4 --each 150 --rifle student
+```
+
+```bash
+../Drill-Library/env/bin/python rifle/drawn_set.py jobs saber --seed 5 --each 150 --rifle saber
+```
+
+```bash
+../Drill-Library/env/bin/python rifle/drawn_set.py jobs lengths --seed 6 --each 100 --rifle 1903 M1 --long 0.9 1.4
+```
+
+After `draw` for each of them, `labels` for `student` and `saber`, and last this. Then `drawn/lengths` trains on all six sets:
+
+```bash
+../Drill-Library/env/bin/python rifle/drawn_set.py labels lengths --with set1 m1 set2 student saber
+```
+
+A rifle is class 0, a saber class 1. Both have three points in the files, because a model needs the same number for all: the third of a saber is empty. [score.py](score.py) counts rifles and sabers apart.
+
+The places of the points are in `points()` of [rifle_model.py](rifle_model.py), and for sabers of [saber_model.py](saber_model.py). After a change there, this works them out again for pictures that are drawn
+already, in about 2 minutes for 8,100. After it, write the labels again with the `labels` command:
+
+```bash
+../Drill-Library/env/bin/python rifle/drawn_set.py points set1
+```

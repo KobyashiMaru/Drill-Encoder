@@ -1,6 +1,7 @@
-"""Runs inside Blender: draws the pictures of a job file of drawn_jobs.py, with detailed rifles, and writes the 3 points of each rifle.
+"""Runs inside Blender: draws the pictures of a job file of drawn_jobs.py, with detailed rifles and sabers, and writes the 3 points of each rifle and the 2 of each saber.
 
-People and places come from simulation/wrender.py in the drill library, which is read and not changed. The rifles come from rifle_model.py.
+People and places come from simulation/wrender.py in the drill library, which is read and not changed. The rifles come from rifle_model.py,
+m1_model.py and student_model.py, the sabers from saber_model.py.
 
 usage: Blender -b --factory-startup -P draw.py -- JOB OUTPUT PART PARTS
 """
@@ -19,7 +20,10 @@ from mathutils import Matrix, Vector
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
+import m1_model  # noqa: E402
 import rifle_model as rm  # noqa: E402
+import saber_model  # noqa: E402
+import student_model  # noqa: E402
 from paths import LIB  # noqa: E402
 
 JOB, OUT, PART, PARTS = sys.argv[sys.argv.index('--') + 1:][:4]
@@ -35,12 +39,14 @@ LOOK.update({  # noqa: F821
 
 STOCKS = {  # color, roughness, kind of surface
     'white': ((.72, .72, .69), .48, 'dirt'), 'black': ((.018, .018, .020), .50, 'plain'), 'brown': ((.105, .048, .022), .50, 'plain'),
-    'walnut': ((.155, .055, .020), .24, 'grain'), 'dark walnut': ((.060, .022, .010), .22, 'grain'), 'pink': ((.80, .42, .50), .48, 'dirt'), 'sky blue': ((.33, .58, .78), .48, 'dirt'),
+    'walnut': ((.155, .055, .020), .24, 'grain'), 'honey': ((.330, .135, .042), .26, 'grain'), 'dark walnut': ((.060, .022, .010), .22, 'grain'), 'pink': ((.80, .42, .50), .48, 'dirt'), 'sky blue': ((.33, .58, .78), .48, 'dirt'),
     'grey swirl': ((.115, .150, .185), .42, 'swirl'), 'red': ((.42, .022, .022), .40, 'plain'), 'navy': ((.018, .035, .150), .42, 'plain'), 'purple': ((.16, .05, .30), .42, 'plain'),
-    'mint': ((.38, .70, .55), .48, 'dirt'), 'green': ((.030, .110, .050), .46, 'plain'), 'yellow': ((.78, .52, .05), .44, 'plain'), 'red swirl': ((.30, .040, .040), .40, 'swirl')}
+    'mint': ((.38, .70, .55), .48, 'dirt'), 'green': ((.030, .110, .050), .46, 'plain'), 'yellow': ((.78, .52, .05), .44, 'plain'), 'red swirl': ((.30, .040, .040), .40, 'swirl'),
+    'blue': ((.012, .045, .42), .30, 'plain'), 'copper': ((.62, .20, .07), .42, 'swirl'), 'teal': ((.020, .10, .16), .42, 'swirl'), 'silver': ((.50, .50, .50), .46, 'swirl'), 'peridot': ((.42, .40, .06), .44, 'swirl'), 'bubblegum': ((.75, .16, .16), .44, 'swirl')}
 STRAPS = {'white': (.74, .74, .71), 'tan': (.36, .31, .24), 'black': (.018, .018, .020), 'olive': (.085, .085, .045), 'red': (.45, .03, .03), 'blue': (.03, .08, .36)}
-TASSELS = {'yellow': (.78, .47, .03), 'gold': (.55, .30, .03), 'white': (.76, .76, .73), 'red': (.55, .02, .02), 'blue': (.03, .08, .45), 'green': (.03, .25, .08)}
+TASSELS = {'yellow': (.78, .47, .03), 'gold': (.55, .30, .03), 'white': (.76, .76, .73), 'red': (.55, .02, .02), 'blue': (.03, .08, .45), 'green': (.03, .25, .08), 'black': (.014, .014, .015), 'pink': (.80, .20, .38), 'purple': (.20, .04, .36)}
 TAPES = {'clear': (.62, .64, .60), 'white': (.76, .76, .74), 'black': (.014, .014, .015), 'red': (.45, .03, .03), 'blue': (.03, .08, .38)}
+CASES = {'black': (.016, .016, .018), 'white': (.74, .74, .72), 'brown': (.075, .028, .014), 'red': (.40, .02, .02)}
 METALS = {'chrome': ((.86, .87, .88), .12, 1.), 'black': ((.022, .022, .024), .36, .35), 'grey': ((.075, .078, .080), .46, .75), 'gold': ((.80, .52, .16), .16, 1.)}
 
 
@@ -126,9 +132,19 @@ def rifle_colors(spec):
         return surface('metal ' + name, c, r, k)
     strap = lambda c: surface('strap ' + c, STRAPS[c], .8, 0., 'cloth', .3)
     return {'stock': stock(spec['stock']), 'guard': stock(spec.get('guard') or spec['stock']), 'metal': metal(spec['metal']), 'metal2': metal(spec.get('metal2') or spec['metal']),
-            'dark': surface('dark hole', (.004, .004, .004), .9), 'steel': metal('chrome'), 'pad': surface('rubber', (.014, .014, .015), .7) if spec.get('pad') == 'rubber' else metal(spec['metal']),
-            'tape': surface('tape ' + (spec.get('tape') or 'clear'), TAPES[spec.get('tape') or 'clear'], .42), 'grip': surface('grip ' + spec.get('grip', 'black'), {'black': (.016, .016, .017), 'white': (.70, .70, .67), 'wood': (.13, .05, .02)}[spec.get('grip', 'black')], .4),
+            'cap': surface('cap', (.020, .020, .022), .35), 'dark': surface('dark hole', (.004, .004, .004), .9), 'steel': metal('chrome'), 'pad': surface('rubber', (.014, .014, .015), .7) if spec.get('pad') == 'rubber' else metal(spec['metal']),
+            'plug': surface('plug', (.85, .16, .015), .45), 'tape': surface('tape ' + (spec.get('tape') or 'clear'), TAPES[spec.get('tape') or 'clear'], .42), 'grip': surface('grip ' + spec.get('grip', 'black'), {'black': (.016, .016, .017), 'white': (.70, .70, .67), 'wood': (.13, .05, .02)}[spec.get('grip', 'black')], .4),
             'sling': strap((spec.get('sling') or ('white',))[0]), 'buckle': metal('chrome')}
+
+
+def saber_colors(spec):
+    def metal(name):
+        c, r, k = METALS[name]
+        return surface('metal ' + name, c, r, k)
+    case = spec.get('case') or 'black'
+    return {'blade': metal('chrome'), 'groove': surface('groove', (.30, .31, .32), .3, .8), 'hilt': metal(spec['metal']), 'fitting': metal(spec['metal']),
+            'grip': surface('saber grip ' + spec['grip'], {'black': (.016, .016, .017), 'white': (.70, .70, .67)}[spec['grip']], .4),
+            'case': metal('chrome') if case == 'steel' else surface('case ' + case, CASES[case], .45)}
 
 
 def mesh(name, parts, colors, smooth=35):
@@ -229,20 +245,42 @@ def smear(o, before, after):
             k.interpolation = 'LINEAR'
 
 
+def marks(spec):
+    return saber_model.points(spec) if spec['kind'] == 'SABER' else rm.points(spec)
+
+
+def saber_things(r, owner):
+    """The saber of the job, its tassel, and the hand that holds it."""
+    spec, colors = r['spec'], saber_colors(r['spec'])
+    key = json.dumps({k: v for k, v in spec.items() if k not in ('tassel', 'case', 'tie')}, sort_keys=True)
+    if key not in RIFLES:
+        RIFLES[key] = mesh('saber', saber_model.build(spec), colors)
+    now = rifle_matrix(r['butt'], r['muzzle'], r['up'])
+    things = [put(RIFLES[key], now, True)]
+    if spec.get('tassel'):
+        t = saber_model.tassel(np.asarray(r['fly']) @ now[:3, :3], r['seed'], r.get('spread', 1.), spec.get('tie', 'end'))
+        things.append(put(mesh('tassel', t, {'tassel': surface('tassel ' + spec['tassel'], TASSELS[spec['tassel']], .6)}), now))
+    for o in things:
+        owner[o.name] = r['id']
+    return held(r, owner, now, [(o, np.eye(4)) for o in things], lambda h: saber_model.hand(now[:3, :3].T @ h['toward']))
+
+
 def rifle_things(r, owner):
     """The rifle of the job, its strap and tassel, and the hands that hold it."""
+    if r['spec']['kind'] == 'SABER':
+        return saber_things(r, owner)
     spec, key = r['spec'], json.dumps({k: v for k, v in r['spec'].items() if k != 'tassel'}, sort_keys=True)
     colors = rifle_colors(spec)
     loose = spec.get('sling') and spec['sling'][1] == 'loose'
     if key not in RIFLES:
-        RIFLES[key] = mesh('rifle', rm.build(dict(spec, sling=None) if loose else spec), colors)
+        RIFLES[key] = mesh('rifle', {'M1': m1_model, 'STUDENT': student_model}.get(spec['kind'], rm).build(dict(spec, sling=None) if loose else spec), colors)
     now = rifle_matrix(r['butt'], r['muzzle'], r['up'])
     things = [(put(RIFLES[key], now, True), np.eye(4))]
     down = now[:3, :3].T @ nrm(np.array([0, 0, -1.]) + np.array(r.get('swing', (0, 0, 0))))  # noqa: F821
     if loose:
-        things.append((put(mesh('strap', rm.loose_sling(down, r['sag']), colors), now), np.eye(4)))
+        things.append((put(mesh('strap', rm.loose_sling(down, r['sag'], spec), colors), now), np.eye(4)))
     if spec.get('tassel'):
-        ring = rm.TASSEL_RING
+        ring = rm.tassel_ring(spec)
         hang = np.array([0, 0, -1.]) + np.array(r.get('swing', (0, 0, 0))) * 1.6
         z = -now[:3, :3].T @ nrm(hang)  # noqa: F821
         x = nrm(np.cross([0, 1., .1], z))  # noqa: F821
@@ -251,9 +289,14 @@ def rifle_things(r, owner):
         things.append((put(t, now @ local), local))
     for o, _ in things:
         owner[o.name] = r['id']
+    return held(r, owner, now, things, lambda h: rm.hand(h['z'], now[:3, :3].T @ h['toward'], spec))
+
+
+def held(r, owner, now, things, hand):
+    """Adds the hands, and lets everything move while the shutter is open."""
     for h in r['hands']:
         color = surface('glove', (.74, .74, .72), .8, 0., 'cloth', .3) if h['glove'] else surface('hand %d' % h['skin'], SKIN[h['skin']], .5)  # noqa: F821
-        o = put(mesh('hand', rm.hand(h['z'], now[:3, :3].T @ h['toward'], spec['kind']), {'hand': color}), now)
+        o = put(mesh('hand', hand(h), {'hand': color}), now)
         things.append((o, np.eye(4)))
         owner[o.name] = 'hand'
         if h['glove']:  # the back of the hand that belongs to the body
@@ -287,7 +330,8 @@ def in_front(p, eye, dg):
 def main():
     jobs = pickle.load(open(JOB, 'rb'))
     os.makedirs(OUT, exist_ok=True)
-    frames = [f for f in jobs['frames'][PART::PARTS] if not os.path.exists('%s/%s.json' % (OUT, f['id']))]
+    only_points = os.environ.get('POINTS')  # work out the points of pictures that are drawn already, after a change of the marking rules
+    frames = [f for f in jobs['frames'][PART::PARTS] if bool(only_points) == os.path.exists('%s/%s.json' % (OUT, f['id']))]
     limit = int(os.environ.get('LIMIT', '0'))
     frames = frames[:limit] if limit else frames
     setting(jobs['env'])  # noqa: F821
@@ -308,6 +352,15 @@ def main():
             s = p['scale']
             m = np.array(Matrix.Translation((*p['at'], 0)) @ Matrix.Rotation(math.radians(p['heading']), 4, 'Z') @ Matrix.Scale(s, 4))
             put(body(p['J'], p['look'], p['build'], p['skin']), m)  # noqa: F821
+            for q in p.get('gloves', ''):  # the hand that holds nothing
+                g, w, h = Mesh(), p['J']['wrist_' + q], p['J']['hand_' + q]  # noqa: F821
+                d = nrm(h - w)  # noqa: F821
+                a = nrm(np.cross(d, [.2, .3, .9]))  # noqa: F821
+                g.ball(w + d * .060, np.stack([a, np.cross(d, a), d], 1), (.049, .037, .100), surface('glove', (.74, .74, .72), .8, 0., 'cloth', .3))
+                put(g.make('glove'), m)
+            if p.get('scabbard'):
+                q = p['scabbard']
+                put(mesh('scabbard', saber_model.scabbard(q), saber_colors(q)), m @ rifle_matrix(q['at'], q['at'] + q['to'], np.array([0, 1., .3])))
         places = [rifle_things(r, owner) for r in f['rifles']]
         moving = any(r.get('before') is not None for r in f['rifles'])
         sc.render.use_motion_blur, sc.render.motion_blur_shutter = moving, 2.
@@ -318,19 +371,21 @@ def main():
         bpy.context.view_layer.update()
         dg = bpy.context.evaluated_depsgraph_get()
         sc.render.filepath = '%s/%s.jpg' % (OUT, f['id'])
-        bpy.ops.render.render(write_still=True)
+        if not only_points:
+            bpy.ops.render.render(write_still=True)
         dg = bpy.context.evaluated_depsgraph_get()
         out = []
         for r, now in zip(f['rifles'], places):
             world = lambda p, m=now: (np.c_[np.atleast_2d(p), np.ones(len(np.atleast_2d(p)))] @ m.T)[:, :3]
-            pts = world(rm.points(r['spec']))
+            pts = world(marks(r['spec']))
             px = look_at(pts, eye, R, c['f'], W, H)
             hidden = []
             for q in pts:
-                front, _ = in_front(q, eye, dg)
-                hidden.append(bool(front > .028))
+                front, who = in_front(q, eye, dg)
+                hidden.append(bool(front > .01 and owner.get(who) != r['id']))  # behind a hand, a body or another rifle. Its own far side is not hidden
             # how much of the rifle can be seen at all
-            line = world(np.stack([np.zeros(18), np.interp(np.linspace(0, 1, 18), [0, .5, 1], [-.03, 0, 0]), np.linspace(.03, 1.07, 18)], 1))
+            line = world(saber_model.line(r['spec']) if r['spec']['kind'] == 'SABER' else
+                         np.stack([np.zeros(18), np.interp(np.linspace(0, 1, 18), [0, .5, 1], [-.03, 0, 0]), np.linspace(.03, r['spec'].get('long', rm.LENGTH) - .03, 18)], 1))
             lx = look_at(line, eye, R, c['f'], W, H)
             seen = 0
             for q, u in zip(line, lx):
@@ -340,7 +395,7 @@ def main():
                 seen += front < .06 or owner.get(who) == r['id']
             smeared = 0.
             if r.get('before') is not None:
-                ends = [look_at((np.c_[rm.points(r['spec']), np.ones(3)] @ rifle_matrix(*r[k], r['up']).T)[:, :3], eye, R, c['f'], W, H) for k in ('before', 'after')]
+                ends = [look_at((np.c_[marks(r['spec']), np.ones(len(pts))] @ rifle_matrix(*r[k], r['up']).T)[:, :3], eye, R, c['f'], W, H) for k in ('before', 'after')]
                 smeared = np.linalg.norm(ends[0] - ends[1], axis=1).tolist()
             out.append(dict(id=r['id'], spec=r['spec'], points=[[None if np.isnan(v) else round(float(v), 2) for v in q] for q in px], hidden=hidden, seen=round(seen / 18, 3), smear=smeared, tags=r['tags']))
         with open('%s/%s.json' % (OUT, f['id']), 'w') as o:

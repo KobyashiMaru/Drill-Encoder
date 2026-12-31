@@ -57,6 +57,7 @@ This file is a map. Open the doc that the task needs.
 | Speed (IPS) | [docs/profiling.md](docs/profiling.md), [docs/benchmarks.md](docs/benchmarks.md) |
 | Tests, and what needs a phone | [docs/testing.md](docs/testing.md) |
 | Real drills to test with (a small set for now, more as the project matures) | [docs/testing.md](docs/testing.md#drill-test-set) |
+| Drill rifles and sabers: kinds, sizes, parts, colors, tassels, how they go together | [docs/rifle_reference.md](docs/rifle_reference.md) |
 | Plans and commits | [docs/workflow.md](docs/workflow.md) |
 | Known gaps, before you call something a new bug | [docs/tech_debt.md](docs/tech_debt.md) |
 | Current status and next step | [ROADMAP.md](ROADMAP.md) |

@@ -1,4 +1,4 @@
-"""Trains a rifle pose model, and writes the time of each epoch and the score of the plan to result.json.
+"""Trains a pose model for rifles and sabers, and writes the time of each epoch and the score of the plan to result.json.
 
 The run goes to rifle/runs/NAME in the drill library.
 
